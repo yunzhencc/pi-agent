@@ -1,4 +1,5 @@
 import type { AbstractAgent } from '@ag-ui/client'
+import type { EditorView } from '@tiptap/pm/view'
 import type { JSONContent } from '@tiptap/react'
 import type { ComposerDraft } from '../lib/composer-drafts'
 import type { ConversationRun } from './conversation-run'
@@ -10,7 +11,7 @@ import type { ImageSettings, VideoMode, VideoModelId, VideoSettings } from '@/sh
 import { useCopilotKit } from '@copilotkit/react-core/v2'
 import { useAgent } from '@copilotkit/react-core/v2/headless'
 import Placeholder from '@tiptap/extension-placeholder'
-import { EditorState } from '@tiptap/pm/state'
+import { EditorState, Selection } from '@tiptap/pm/state'
 import { useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
@@ -21,7 +22,7 @@ import { normalizeImageSettings, normalizeVideoSettings, selectVideoMode, videoC
 import { requestAutomaticTitle } from '../api/automatic-title'
 import { HistoryError, historyRequest } from '../api/history'
 import { requestMedia } from '../api/media'
-import { clearComposerDocument, deleteComposerDrafts, draftDocument, readComposerDraft, writeComposerDraft } from '../lib/composer-drafts'
+import { appendComposerInput, clearComposerDocument, composerInputLimit, deleteComposerDrafts, deleteComposerInputs, draftDocument, readComposerDraft, readComposerInputs, writeComposerDraft } from '../lib/composer-drafts'
 import { agentPrompt, generationDocument, generationPrompt, InlineDocument, InlineReference, inlineReferences, inlineSourceVideos, InlineVideo, PendingAttachment, promptText, referenceNode, sourceVideoNode } from '../lib/inline-reference'
 import { uploadReferences } from '../lib/upload-references'
 import { modeKeys } from './creation-mode'
@@ -87,6 +88,8 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
     : [threadId]))
   const activeThread = useRef(threadId)
   const activeDraft = useRef<{ key: string, value: ComposerDraft } | null>(null)
+  const inputHistory = useRef<{ threadId: string, entries: JSONContent[] } | null>(null)
+  const browsingInputs = useRef<{ draft: EditorState, entries: JSONContent[], index: number } | null>(null)
   const [restoredDraftKey, setRestoredDraftKey] = useState<string>()
   const manualTitles = useRef(new Set<string>())
   const runs = useRef(new Map<string, ConversationRun>())
@@ -175,8 +178,11 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
         'class': 'box-border min-h-[50px] ms-[5px] me-4 rounded-lg text-sm/6 caret-[#f1f1f2] outline-none select-text [@media(max-width:540px)]:wrap-anywhere',
       },
       handleKeyDown: (view, event) => {
-        if (event.key !== 'Enter' || event.shiftKey || event.altKey
-          || event.isComposing || view.composing || event.keyCode === 229) {
+        if (event.isComposing || view.composing || event.keyCode === 229)
+          return false
+        if (navigateInputs(view, event))
+          return true
+        if (event.key !== 'Enter' || event.shiftKey || event.altKey) {
           return false
         }
         if (!event.repeat)
@@ -185,13 +191,16 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
       },
     },
     onCreate: () => useComposer.setState({ hasText: false, references: [], sourceVideos: [] }),
-    onUpdate: ({ editor }) => {
+    onUpdate: ({ editor, transaction }) => {
       const document = editor.getJSON()
       useComposer.setState({
         hasText: Boolean(promptText(editor)),
         references: inlineReferences(editor),
         sourceVideos: inlineSourceVideos(document),
       })
+      if (transaction.getMeta('composerInputHistory'))
+        return
+      browsingInputs.current = null
       const draft = activeDraft.current
       if (draft) {
         const next = draftDocument(document)
@@ -200,6 +209,55 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
       }
     },
   })
+
+  function navigateInputs(view: EditorView, event: KeyboardEvent): boolean {
+    const { key } = event
+    if ((key !== 'ArrowUp' && key !== 'ArrowDown' && key !== 'Escape')
+      || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey
+      || !view.editable || upload.current) {
+      return false
+    }
+
+    const history = inputHistory.current
+    if (history?.threadId !== activeThread.current || !history.entries.length)
+      return false
+
+    const { selection } = view.state
+    if (!selection.empty && key !== 'Escape')
+      return false
+
+    let cursor = browsingInputs.current
+    if (!cursor) {
+      if (key !== 'ArrowUp' || !selection.eq(Selection.atStart(view.state.doc)))
+        return false
+      cursor = { draft: view.state, entries: history.entries, index: history.entries.length }
+      browsingInputs.current = cursor
+    }
+
+    const index = key === 'Escape'
+      ? cursor.entries.length
+      : cursor.index + (key === 'ArrowUp'
+        ? -1
+        : 1)
+    if (index < 0)
+      return true
+    const restoring = index === cursor.entries.length
+    const document = restoring
+      ? cursor.draft.doc
+      : view.state.schema.nodeFromJSON(cursor.entries[index])
+    const transaction = view.state.tr.replaceWith(0, view.state.doc.content.size, document.content)
+    transaction.setSelection(restoring
+      ? Selection.fromJSON(transaction.doc, cursor.draft.selection.toJSON())
+      : Selection.atEnd(transaction.doc))
+    transaction.setMeta('composerInputHistory', true).setMeta('addToHistory', false)
+    cursor.index = index
+    view.dispatch(transaction.scrollIntoView())
+    if (restoring) {
+      browsingInputs.current = null
+      view.updateState(cursor.draft)
+    }
+    return true
+  }
 
   useLayoutEffect(() => {
     editor?.setEditable(restored && !navigationBusy, false)
@@ -225,6 +283,9 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
       return false
     const key = `${id}:${nextMode}`
     let value: ComposerDraft = {}
+    const history = nextMode === 'agent'
+      ? readComposerInputs(id).catch(() => [])
+      : []
     try {
       value = await readComposerDraft(key) ?? {}
     }
@@ -232,8 +293,13 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
       if (isCurrent() && activeThread.current === id)
         setError('无法读取本地草稿。')
     }
+    const entries = await history
     if (!isCurrent() || activeThread.current !== id || editor.isDestroyed)
       return false
+    inputHistory.current = nextMode === 'agent'
+      ? { threadId: id, entries }
+      : null
+    browsingInputs.current = null
     activeDraft.current = null
     const { schema, plugins } = editor.state
     editor.view.updateState(EditorState.create({ schema, plugins }))
@@ -633,6 +699,11 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
         }),
       } as const
       await historyRequest('POST', threadId, user)
+      const input = draftDocument(submittedDraft)
+      const history = inputHistory.current
+      if (history?.threadId === threadId)
+        history.entries = [...history.entries, input].slice(-composerInputLimit)
+      void appendComposerInput(threadId, input).catch(() => {})
       publishThread(threadId)
       clearSubmittedDraft(submittedDraft)
       if (catalogs.agent && !context.some(message => message.role === 'user'))
@@ -785,6 +856,8 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
     closeArtifact(false)
     setError('')
     activeDraft.current = null
+    inputHistory.current = null
+    browsingInputs.current = null
     setRestoredDraftKey(undefined)
     activeThread.current = id
     setSavedMode(null)
@@ -830,6 +903,7 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
       newThread('replace')
     draftThreads.current.delete(id)
     void deleteComposerDrafts(modeKeys.map(mode => `${id}:${mode}`)).catch(() => {})
+    void deleteComposerInputs(id).catch(() => {})
     manualTitles.current.delete(id)
     runs.current.delete(id)
     setConversationRuns(new Map(runs.current))

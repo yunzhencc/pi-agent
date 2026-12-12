@@ -15,13 +15,22 @@ interface StoredDraft extends ComposerDraft {
   updatedAt: number
 }
 
+interface StoredComposerInput {
+  threadId: string
+  document: JSONContent
+}
+
+export const composerInputLimit = 50
+
 const storeName = 'drafts'
+const inputStoreName = 'inputs'
+const threadIndexName = 'threadId'
 const retention = 30 * 24 * 60 * 60 * 1000
 let database: Promise<IDBDatabase> | undefined
 
-function openDraftDatabase(): Promise<IDBDatabase> {
+function openComposerDatabase(): Promise<IDBDatabase> {
   database ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('pi-ai-adapters-studio', 3)
+    const request = indexedDB.open('pi-ai-adapters-studio', 4)
     request.onupgradeneeded = (event) => {
       const db = request.result
       const store = db.objectStoreNames.contains(storeName)
@@ -31,6 +40,10 @@ function openDraftDatabase(): Promise<IDBDatabase> {
         store.createIndex('updatedAt', 'updatedAt')
       if (event.oldVersion > 0 && event.oldVersion < 3)
         migrateDraftModels(store)
+      if (event.oldVersion < 4) {
+        const inputs = db.createObjectStore(inputStoreName, { autoIncrement: true })
+        inputs.createIndex(threadIndexName, 'threadId')
+      }
     }
     request.onsuccess = () => {
       const db = request.result
@@ -74,7 +87,7 @@ export function draftDocument(node: JSONContent): JSONContent {
 }
 
 export async function readComposerDraft(key: string): Promise<ComposerDraft | undefined> {
-  const db = await openDraftDatabase()
+  const db = await openComposerDatabase()
   return new Promise((resolve, reject) => {
     const request = db.transaction(storeName).objectStore(storeName).get(key)
     request.onsuccess = () => {
@@ -87,14 +100,14 @@ export async function readComposerDraft(key: string): Promise<ComposerDraft | un
   })
 }
 
-async function updateDrafts(update: (store: IDBObjectStore) => void): Promise<void> {
-  const db = await openDraftDatabase()
+async function updateStore(name: string, update: (store: IDBObjectStore) => void): Promise<void> {
+  const db = await openComposerDatabase()
   return new Promise((resolve, reject) => {
-    const transaction = db.transaction(storeName, 'readwrite')
+    const transaction = db.transaction(name, 'readwrite')
     transaction.oncomplete = () => resolve()
     transaction.onabort = () => reject(transaction.error)
     try {
-      update(transaction.objectStore(storeName))
+      update(transaction.objectStore(name))
     }
     catch (error) {
       transaction.abort()
@@ -104,7 +117,7 @@ async function updateDrafts(update: (store: IDBObjectStore) => void): Promise<vo
 }
 
 export function writeComposerDraft(key: string, draft: ComposerDraft): Promise<void> {
-  return updateDrafts((store) => {
+  return updateStore(storeName, (store) => {
     const updatedAt = Date.now()
     store.put({ ...draft, key, updatedAt } satisfies StoredDraft)
     let retained = 0
@@ -121,7 +134,7 @@ export function writeComposerDraft(key: string, draft: ComposerDraft): Promise<v
 }
 
 export function clearComposerDocument(key: string, submitted: JSONContent): Promise<void> {
-  return updateDrafts((store) => {
+  return updateStore(storeName, (store) => {
     const request = store.get(key)
     request.onsuccess = () => {
       const draft = request.result as StoredDraft | undefined
@@ -137,8 +150,43 @@ export function clearComposerDocument(key: string, submitted: JSONContent): Prom
 }
 
 export function deleteComposerDrafts(keys: string[]): Promise<void> {
-  return updateDrafts((store) => {
+  return updateStore(storeName, (store) => {
     for (const key of keys)
       store.delete(key)
+  })
+}
+
+export async function readComposerInputs(threadId: string): Promise<JSONContent[]> {
+  const db = await openComposerDatabase()
+  return new Promise((resolve, reject) => {
+    const inputs = db.transaction(inputStoreName).objectStore(inputStoreName)
+    const request = inputs.index(threadIndexName).getAll(threadId)
+    request.onsuccess = () => resolve((request.result as StoredComposerInput[]).map(input => input.document))
+    request.onerror = () => reject(request.error)
+  })
+}
+
+export function appendComposerInput(threadId: string, document: JSONContent): Promise<void> {
+  return updateStore(inputStoreName, (store) => {
+    store.add({
+      threadId,
+      document: draftDocument(document),
+    } satisfies StoredComposerInput)
+    const request = store.index(threadIndexName).getAllKeys(threadId)
+    request.onsuccess = () => {
+      const keys = request.result
+      for (const key of keys.slice(0, Math.max(0, keys.length - composerInputLimit)))
+        store.delete(key)
+    }
+  })
+}
+
+export function deleteComposerInputs(threadId: string): Promise<void> {
+  return updateStore(inputStoreName, (store) => {
+    const request = store.index(threadIndexName).getAllKeys(threadId)
+    request.onsuccess = () => {
+      for (const key of request.result)
+        store.delete(key)
+    }
   })
 }
