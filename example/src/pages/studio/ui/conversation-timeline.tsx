@@ -12,6 +12,7 @@ import { MediaSessionContext } from '../model/media-session-context'
 import { ComposerIcon } from './composer-icon'
 import { GenerationCard } from './generation-card'
 import { UserMessageContent } from './user-message-content'
+import '@copilotkit/react-core/v2/styles.css'
 
 const timelineComponents = {
   Header: ({ context }: { context: { header: ReactNode } }) => context.header,
@@ -40,6 +41,7 @@ export function ConversationTimeline({
   const sessionId = useContext(MediaSessionContext)
   const timeline = useRef<VirtuosoHandle>(null)
   const streaming = activeRun?.mode === 'agent' && activeRun.pending
+  const awaitingReply = streaming && !activeRun.messages?.some(message => message.role === 'assistant' && message.content?.trim())
   const visibleGeneration = showingHistory ? activeRun?.generation : undefined
   const messages = showingHistory
     ? [
@@ -85,7 +87,20 @@ export function ConversationTimeline({
             onRetry={() => void retryGeneration(visibleGeneration)}
           />
         )}
-        {streaming && latest?.role !== 'assistant' && <p className="text-[14px] text-[#a7a8ac]" role="status">正在生成回复…</p>}
+        {awaitingReply && (
+          <div
+            data-copilotkit=""
+            role="status"
+            className="agent-waiting flex items-center gap-2 py-2 text-sm"
+          >
+            <span aria-hidden="true" className="size-3.5 shrink-0 animate-spin rounded-full border border-[#a7a8ac] border-r-transparent motion-reduce:animate-none" />
+            <span className="cpk-shimmer min-w-0 break-words">
+              {activeRun.searchQuery
+                ? `正在搜索「${activeRun.searchQuery}」`
+                : '思考中…'}
+            </span>
+          </div>
+        )}
       </div>
     )
   }

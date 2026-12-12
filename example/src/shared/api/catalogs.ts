@@ -8,7 +8,7 @@ export interface ModelSummary<Id extends string = string> {
 
 interface ModelCatalog<Model extends ModelSummary> {
   provider: string
-  defaultId: Model['id']
+  defaultId?: Model['id']
   models: readonly Model[]
 }
 

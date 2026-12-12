@@ -12,9 +12,11 @@ export default defineConfig(({ mode }) => {
     'MODELINK_API_KEY',
     'ARK_API_KEY',
     'VOLCENGINE_API_KEY',
+    'SEARCH_DEEPSEEK_API_KEY',
   ]
-  const repoEnv = loadEnv(mode, fileURLToPath(new URL('../', import.meta.url)), credentialNames)
-  for (const name of [...credentialNames, 'CHAT_MODEL', 'CHAT_DB_PATH']) {
+  const serverSettings = [...credentialNames, 'WEB_SEARCH_PROVIDER']
+  const repoEnv = loadEnv(mode, fileURLToPath(new URL('../', import.meta.url)), serverSettings)
+  for (const name of [...serverSettings, 'CHAT_MODEL', 'CHAT_DB_PATH']) {
     const value = env[name] || repoEnv[name]
     if (process.env[name] === undefined && value)
       process.env[name] = value

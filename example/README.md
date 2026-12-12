@@ -25,3 +25,11 @@ pnpm --dir example dev
 Agent 模式配置 `QINIU_API_KEY` 后可选择「Gemini 3.1 Flash Image（视觉）」，再通过「＋」上传 PNG、JPEG 或 WebP。每条消息最多引用 4 张，合计不超过 6 MiB。参考图的位置和文件随消息保存，后续轮次会带上历史参考图。包含参考图的会话须继续使用支持图片输入的 Agent 模型。
 
 Agent 模式也可以通过「＋」添加 PDF、Word（DOC/DOCX）、Excel（XLS/XLSX）、PowerPoint（PPT/PPTX）、TXT、Markdown（MD/MARKDOWN）和 RTF。文档以带文件名的标签插入光标处，可拖动调整位置。服务端读取纯文本，或通过 AnyDoc 在本地转换文档，无需安装 LibreOffice。每条消息最多附 8 份文档，单个文件最大 20 MiB。配置七牛云密钥后，短文档随消息提供给模型，长文档由支持工具调用的模型通过 `read_document` 分段读取。扫描 PDF 暂需先转成带文本层的 PDF。解析结果保存在对应会话，删除会话时一同清除。
+
+### Agent 网页搜索
+
+将 `WEB_SEARCH_PROVIDER` 设为 `deepseek`，并通过服务端环境变量或本地 `.env` 提供独立的 `SEARCH_DEEPSEEK_API_KEY`。开发服务加载这些设置后，Agent 可通过 `pi-web-access-mcp` 搜索公开网页。可以直接要求 Agent 查资料，回答会附上可点击的结果来源。
+
+在控制台的「搜索供应商」中保存 DeepSeek API Key，然后在「服务设置 → Agent 网页搜索」选择 DeepSeek，即可使用已保存的凭据。凭据加密保存。未在控制台选择供应商的部署仍可使用上述环境变量配置。
+
+「服务设置 → 默认对象存储」与「对象存储」页面的默认设置共用同一个配置。通过连接测试的存储才能设为默认。新上传和新生成的文件写入当前默认存储，已有文件按其保存位置读取。

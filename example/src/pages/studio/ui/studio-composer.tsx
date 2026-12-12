@@ -85,7 +85,7 @@ function StudioModelMenu({ mode, modelCatalog, model, busy, selectModel }: Pick<
   if (!modelCatalog?.models.length) {
     return (
       <Text size="xs" c="dimmed">
-        {mode === 'agent'
+        {mode === 'agent' && !modelCatalog
           ? '本地演示'
           : '暂无可用模型'}
       </Text>
@@ -273,7 +273,7 @@ export function StudioComposer({
             className="size-(--control-size)! min-w-(--control-size)! min-h-(--control-size)! rounded-xl! border-0! bg-white! text-black! transition-[background-color,color] duration-[120ms] ease-[ease] enabled:hover:bg-[#ebebec]! disabled:bg-white/7! disabled:text-white/30!"
             aria-label="发送"
             title="发送（⌘/Ctrl + Enter）"
-            disabled={!restored || !hasText || busy || (mode !== 'agent' && !model) || (mode === 'video' && !video.mode)}
+            disabled={!restored || !hasText || busy || (!model && (mode !== 'agent' || Boolean(modelCatalog))) || (mode === 'video' && !video.mode)}
           >
             <ComposerIcon name="send" size={18} />
           </ActionIcon>

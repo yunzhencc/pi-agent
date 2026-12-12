@@ -6,7 +6,9 @@ import { EventType } from '@ag-ui/core'
 import { CopilotRuntime, createCopilotRuntimeHandler } from '@copilotkit/runtime/v2'
 import { Observable } from 'rxjs'
 import { readSessionMode, trackThreadRun } from './history'
-import { createQiniuAgent, qiniuChatModels, resolveQiniuModelId, summarizeQiniuTitle } from './qiniu-chat'
+import { readModelProviderCredentials } from './model-provider-config'
+import { readFeatureModelSettings } from './model-settings'
+import { createQiniuAgent, getEnabledQiniuTextModels, resolveQiniuModelId, selectQiniuTextModel, summarizeQiniuTitle } from './qiniu-chat'
 
 class DemoAgent extends AbstractAgent {
   run(input: RunAgentInput): Observable<BaseEvent> {
@@ -59,28 +61,50 @@ const modelId = process.env.CHAT_MODEL
   : defaultQiniuModelId
 
 export async function summarizeTitle(message: string): Promise<string> {
-  return apiKey
-    ? summarizeQiniuTitle(apiKey, defaultQiniuModelId, message)
+  const connection = agentConnection()
+  if (!connection)
+    return ''
+
+  const enabled = getEnabledQiniuTextModels()
+  const featureModels = readFeatureModelSettings()
+  const defaultId = selectQiniuTextModel(enabled, modelId, featureModels.agent)
+  const titleId = selectQiniuTextModel(enabled, defaultId, featureModels.title)
+  return titleId
+    ? summarizeQiniuTitle(connection.apiKey, titleId, message, connection.baseUrl)
     : ''
 }
 
-export const agentModels: AgentCatalog | null = apiKey
-  ? {
-      provider: '七牛云',
-      defaultId: modelId,
-      models: qiniuChatModels.map(({ id, name, input }) => ({
-        id,
-        name,
-        acceptsImages: input.includes('image'),
-      })),
-    }
-  : null
+function agentConnection(): { apiKey: string, baseUrl?: string } | undefined {
+  return readModelProviderCredentials('qiniu') ?? (apiKey
+    ? { apiKey }
+    : undefined)
+}
+
+export function getAgentModels(): AgentCatalog | null {
+  if (!agentConnection())
+    return null
+
+  const enabled = getEnabledQiniuTextModels()
+  return {
+    provider: '七牛云',
+    defaultId: selectQiniuTextModel(enabled, modelId, readFeatureModelSettings().agent),
+    models: enabled.map(({ modelId: id, name, acceptsImages }) => ({ id, name, acceptsImages })),
+  }
+}
+
+class StudioAgent extends AbstractAgent {
+  run(input: RunAgentInput): Observable<BaseEvent> {
+    const connection = agentConnection()
+    const agent = connection
+      ? createQiniuAgent(connection.apiKey, modelId, connection.baseUrl)
+      : new DemoAgent()
+    return agent.run(input)
+  }
+}
 
 const runtime = new CopilotRuntime({
   agents: {
-    default: apiKey
-      ? createQiniuAgent(apiKey, modelId)
-      : new DemoAgent(),
+    default: new StudioAgent(),
   },
 })
 

@@ -6,12 +6,17 @@ import { join } from 'node:path'
 import { EventType } from '@ag-ui/core'
 import { firstValueFrom, toArray } from 'rxjs'
 import { it, vi } from 'vitest'
+import { getAgentModels, summarizeTitle } from '../src/server/agent'
 import { claimSessionMode, saveMessage, saveUploadedDocument } from '../src/server/history'
-import { createQiniuAgent, qiniuChatModels } from '../src/server/qiniu-chat'
+import { modelProviderConfigRequest } from '../src/server/model-provider-config'
+import { modelSettingsRequest } from '../src/server/model-settings'
+import { createQiniuAgent, getTextModelSettingsCatalog, qiniuChatModels } from '../src/server/qiniu-chat'
 
-const { streamSimple } = vi.hoisted(() => ({
+const { getWebSearch, streamSimple } = vi.hoisted(() => ({
+  getWebSearch: vi.fn(),
   streamSimple: vi.fn(),
 }))
+vi.mock('../src/server/web-search', () => ({ getWebSearch }))
 vi.mock('@earendil-works/pi-ai/api/openai-completions', async importOriginal => ({
   ...await importOriginal<typeof import('@earendil-works/pi-ai/api/openai-completions')>(),
   fetchDeferred: undefined,
@@ -136,8 +141,176 @@ it('inlines short documents, reads long ones in chunks and denies foreign or una
       EventType.RUN_FINISHED,
     ], JSON.stringify(events))
     assert.equal(streamSimple.mock.calls.length, 3)
+
+    const text = getTextModelSettingsCatalog()
+    const response = await modelSettingsRequest(new Request('http://localhost/api/model-settings', {
+      method: 'PUT',
+      body: JSON.stringify({
+        kind: 'text',
+        models: text.map(item => ({ ...item, enabled: item.modelId !== model.id })),
+      }),
+    }), { image: [], video: [], text })
+    assert.equal(response.status, 200)
+    const blocked = await firstValueFrom(agent.run({
+      threadId: 'thread',
+      runId: 'blocked',
+      state: {},
+      messages: [],
+      tools: [],
+      context: [],
+      forwardedProps: { modelId: model.id },
+    }).pipe(toArray()))
+    assert.equal(blocked.at(-1)?.type, EventType.RUN_ERROR)
+    assert.equal(streamSimple.mock.calls.length, 3)
   }
   finally {
+    vi.unstubAllEnvs()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it('uses the configured Agent default and can follow or override it for conversation titles', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'feature-agent-'))
+  vi.stubEnv('CHAT_DB_PATH', join(dir, 'chat.sqlite'))
+  try {
+    const provider = 'qiniu'
+    const text = getTextModelSettingsCatalog()
+    const [defaultModel, titleModel] = qiniuChatModels.filter(model => model.api === 'openai-completions')
+    assert.ok(defaultModel && titleModel)
+    const put = (path: string, body: unknown) => new Request(`http://localhost/api/${path}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    })
+    const baseUrl = 'https://qiniu.test/v1'
+    const connection = await modelProviderConfigRequest(put('model-provider-config', {
+      provider,
+      displayName: '',
+      apiKey: 'test-key',
+      baseUrl,
+    }))
+    assert.equal(connection.status, 200)
+
+    function configure(title: string | null): Promise<Response> {
+      return modelSettingsRequest(put('model-settings', {
+        kind: 'features',
+        features: {
+          agent: { provider, modelId: defaultModel.id },
+          title: title && { provider, modelId: title },
+        },
+      }), { image: [], video: [], text })
+    }
+
+    streamSimple.mockImplementation(async function* (model) {
+      assert.equal(model.baseUrl, baseUrl)
+      yield {
+        type: 'done',
+        message: {
+          role: 'assistant',
+          content: [
+            { type: 'text', text: model.id },
+          ],
+          stopReason: 'stop',
+        },
+      }
+    })
+    assert.equal((await configure(null)).status, 200)
+    assert.equal(getAgentModels()?.defaultId, defaultModel.id)
+    assert.equal(await summarizeTitle('测试标题'), defaultModel.id)
+
+    assert.equal((await configure(titleModel.id)).status, 200)
+    assert.equal(getAgentModels()?.defaultId, defaultModel.id)
+    assert.equal(await summarizeTitle('测试标题'), titleModel.id)
+  }
+  finally {
+    streamSimple.mockReset()
+    vi.unstubAllEnvs()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it.each([
+  { works: true, appendix: /\[Example Source\]\(<https:\/\/example\.org\/report>\)/ },
+  { works: false, appendix: /联网搜索失败，未能核实在线资料/ },
+])('streams search progress and the verified source or failure notice ($works)', async ({ works, appendix }) => {
+  const dir = mkdtempSync(join(tmpdir(), 'search-agent-'))
+  vi.stubEnv('CHAT_DB_PATH', join(dir, 'chat.sqlite'))
+  try {
+    vi.resetModules()
+    const { claimSessionMode, saveMessage } = await import('../src/server/history')
+    const { createQiniuAgent, qiniuChatModels } = await import('../src/server/qiniu-chat')
+    const model = qiniuChatModels.find(item => item.api === 'openai-completions')!
+    assert.ok(claimSessionMode('thread', 'agent'))
+    assert.ok(saveMessage('thread', { id: 'prompt', role: 'user', content: '请查一下最新资料' }))
+    const search = vi.fn(async () => {
+      if (!works)
+        throw new Error('search provider details')
+      return [
+        { title: 'Example Source', url: 'https://example.org/report' },
+      ]
+    })
+    getWebSearch.mockReturnValue(search)
+    streamSimple.mockImplementationOnce(async function* (_model, context: TranscriptContext) {
+      const system = context.messages[0]
+      assert.equal(system?.role, 'system')
+      assert.deepEqual(system.toolsAdded?.map(tool => tool.name), ['web_search'])
+      yield {
+        type: 'done',
+        message: {
+          role: 'assistant',
+          stopReason: 'toolUse',
+          content: [
+            {
+              type: 'toolCall',
+              id: 'search',
+              name: 'web_search',
+              arguments: { query: '公开资料' },
+            },
+          ],
+        },
+      }
+    }).mockImplementationOnce(async function* (_model, context: TranscriptContext) {
+      const result = context.messages.at(-1)
+      assert.equal(result?.role, 'toolResult')
+      assert.equal(result.isError, !works)
+      if (works)
+        assert.match(JSON.stringify(result.content), /example\.org/)
+      else
+        assert.doesNotMatch(JSON.stringify(result.content), /provider details/)
+      yield { type: 'text_delta', delta: '答复' }
+      yield {
+        type: 'done',
+        message: { role: 'assistant', content: [], stopReason: 'stop' },
+      }
+    })
+
+    const events = await firstValueFrom(createQiniuAgent('test-key', model.id).run({
+      threadId: 'thread',
+      runId: 'search-run',
+      state: {},
+      messages: [],
+      tools: [],
+      context: [],
+      forwardedProps: {},
+    }).pipe(toArray()))
+    assert.equal(search.mock.calls.length, 1, JSON.stringify(events))
+    assert.deepEqual(search.mock.calls[0]?.slice(0, 2), ['公开资料', 5])
+    const progress = events.filter(event => event.type === EventType.CUSTOM)
+    assert.deepEqual(progress.map(event => [event.name, event.value]), [
+      [
+        'web_search',
+        { status: 'started', query: '公开资料' },
+      ],
+      [
+        'web_search',
+        { status: 'finished' },
+      ],
+    ])
+    assert.match(events.filter(event => event.type === EventType.TEXT_MESSAGE_CONTENT).map(event => event.delta).join(''), appendix)
+    assert.equal(events.at(-1)?.type, EventType.RUN_FINISHED)
+  }
+  finally {
+    getWebSearch.mockReset()
+    streamSimple.mockReset()
     vi.unstubAllEnvs()
     rmSync(dir, { recursive: true, force: true })
   }

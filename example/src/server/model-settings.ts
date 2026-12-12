@@ -1,22 +1,34 @@
-import type { ModelKind, ModelSetting, ModelSettings, ModelSettingsUpdate } from '@/shared/model/model-settings'
+import type { FeatureModelSettings, ModelKind, ModelSetting, ModelSettings, ModelSettingsUpdate } from '@/shared/model/model-settings'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { modelIdentityKey } from '@/shared/model/model-settings'
+import { modelIdentityKey, modelKinds } from '@/shared/model/model-settings'
 import { chatDatabasePath } from './history'
 
 type Catalog = Record<ModelKind, readonly Omit<ModelSetting, 'enabled'>[]>
 
-const settingsListSchema = z.array(z.object({
+const modelIdentitySchema = z.object({
   provider: z.string().min(1),
   modelId: z.string().min(1),
+})
+const settingsListSchema = z.array(modelIdentitySchema.extend({
   enabled: z.boolean(),
 }))
-const updateSchema = z.object({
-  kind: z.enum(['image', 'video']),
-  models: settingsListSchema,
+const featureSettingsSchema = z.object({
+  agent: modelIdentitySchema.nullable(),
+  title: modelIdentitySchema.nullable(),
 })
+const updateSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.enum(modelKinds),
+    models: settingsListSchema,
+  }),
+  z.object({
+    kind: z.literal('features'),
+    features: featureSettingsSchema,
+  }),
+])
 
 function withDatabase<Result>(operation: (database: DatabaseSync) => Result): Result {
   const directory = dirname(chatDatabasePath())
@@ -38,14 +50,26 @@ function withDatabase<Result>(operation: (database: DatabaseSync) => Result): Re
   }
 }
 
+function inTransaction<Result>(database: DatabaseSync, begin: 'BEGIN' | 'BEGIN IMMEDIATE', operation: () => Result): Result {
+  database.exec(begin)
+  try {
+    const result = operation()
+    database.exec('COMMIT')
+    return result
+  }
+  catch (error) {
+    database.exec('ROLLBACK')
+    throw error
+  }
+}
+
 function migrateModelSettings(database: DatabaseSync): void {
   if (Number(database.prepare('PRAGMA user_version').get()?.user_version) >= 1)
     return
 
-  database.exec('BEGIN IMMEDIATE')
-  try {
+  inTransaction(database, 'BEGIN IMMEDIATE', () => {
     const update = database.prepare('UPDATE model_settings SET settings = ? WHERE kind = ?')
-    for (const row of database.prepare('SELECT kind, settings FROM model_settings').all()) {
+    for (const row of database.prepare('SELECT kind, settings FROM model_settings WHERE kind <> \'features\'').all()) {
       if (!String(row.settings).includes('modelink-volcengine'))
         continue
       const settings = settingsListSchema.parse(JSON.parse(String(row.settings)))
@@ -54,12 +78,8 @@ function migrateModelSettings(database: DatabaseSync): void {
         : setting)
       update.run(JSON.stringify(renamed), row.kind)
     }
-    database.exec('PRAGMA user_version = 1; COMMIT')
-  }
-  catch (error) {
-    database.exec('ROLLBACK')
-    throw error
-  }
+    database.exec('PRAGMA user_version = 1')
+  })
 }
 
 function mergeSettings<Model extends Omit<ModelSetting, 'enabled'>>(
@@ -95,14 +115,27 @@ export function applyModelSettings<Model extends Omit<ModelSetting, 'enabled'>>(
   return withDatabase(database => mergeSettings(database, kind, models))
 }
 
+function readFeatures(database: DatabaseSync): FeatureModelSettings {
+  const row = database.prepare('SELECT settings FROM model_settings WHERE kind = ?').get('features')
+  return row
+    ? featureSettingsSchema.parse(JSON.parse(String(row.settings)))
+    : { agent: null, title: null }
+}
+
+export function readFeatureModelSettings(): FeatureModelSettings {
+  return withDatabase(readFeatures)
+}
+
 function readSettings(database: DatabaseSync, catalog: Catalog): ModelSettings {
   return {
     image: mergeSettings(database, 'image', catalog.image),
     video: mergeSettings(database, 'video', catalog.video),
+    text: mergeSettings(database, 'text', catalog.text),
+    features: readFeatures(database),
   }
 }
 
-function matchesCatalog(update: ModelSettingsUpdate, catalog: Catalog): boolean {
+function matchesCatalog(update: Exclude<ModelSettingsUpdate, { kind: 'features' }>, catalog: Catalog): boolean {
   const expected = new Set(catalog[update.kind].map(modelIdentityKey))
   return update.models.length === expected.size && update.models.every(model => expected.delete(modelIdentityKey(model)))
 }
@@ -114,25 +147,47 @@ function json(data: object, status = 200): Response {
   })
 }
 
+function invalidUpdate(database: DatabaseSync, update: ModelSettingsUpdate, catalog: Catalog): string | undefined {
+  if (update.kind === 'features') {
+    const enabled = new Set(mergeSettings(database, 'text', catalog.text).filter(model => model.enabled).map(modelIdentityKey))
+    const { agent, title } = update.features
+    if ((agent && !enabled.has(modelIdentityKey(agent))) || (title && !enabled.has(modelIdentityKey(title))))
+      return '请为功能选择已启用的文本模型，或恢复为自动选择。'
+    return
+  }
+
+  if (!matchesCatalog(update, catalog))
+    return '模型目录已变更，请刷新后重试。'
+  if (update.kind === 'text') {
+    const features = readFeatures(database)
+    const disabled = new Set(update.models.filter(model => !model.enabled).map(modelIdentityKey))
+    if (Object.values(features).some(model => model && disabled.has(modelIdentityKey(model))))
+      return '该模型正在用于 Agent 对话或会话自动命名，请先在「功能模型」中更换模型，再停用。'
+  }
+}
+
 export async function modelSettingsRequest(request: Request, catalog: Catalog): Promise<Response> {
   try {
     if (request.method === 'GET')
-      return withDatabase(database => json(readSettings(database, catalog)))
+      return withDatabase(database => inTransaction(database, 'BEGIN', () => json(readSettings(database, catalog))))
 
     const input = updateSchema.safeParse(await request.json().catch(() => null))
     if (!input.success)
       return json({ error: '模型配置格式无效。' }, 400)
-    if (!matchesCatalog(input.data, catalog))
-      return json({ error: '模型目录已变更，请刷新后重试。' }, 409)
-
-    const { kind, models } = input.data
-    return withDatabase((database) => {
+    const update = input.data
+    return withDatabase(database => inTransaction(database, 'BEGIN IMMEDIATE', () => {
+      const error = invalidUpdate(database, update, catalog)
+      if (error)
+        return json({ error }, 409)
+      const settings = update.kind === 'features'
+        ? update.features
+        : update.models
       database.prepare(`
         INSERT INTO model_settings (kind, settings) VALUES (?, ?)
         ON CONFLICT(kind) DO UPDATE SET settings = excluded.settings
-      `).run(kind, JSON.stringify(models))
+      `).run(update.kind, JSON.stringify(settings))
       return json(readSettings(database, catalog))
-    })
+    }))
   }
   catch {
     return json({ error: '无法读取或保存模型配置。' }, 500)

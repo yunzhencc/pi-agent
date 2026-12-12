@@ -89,6 +89,28 @@ textarea {
 @media (hover: none) {
   .thread-more-slot { width: 16px; margin-inline-start: 0; }
 }
+.agent-waiting[data-copilotkit] {
+  --background: #616164;
+  --foreground: #eeeef0;
+  --muted-foreground: #a7a8ac;
+  background-color: transparent;
+}
+
+.message.assistant :is(a, [data-streamdown='link']) {
+  display: inline;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #5ddcff;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
 @media (max-width: 540px) {
   html,
   body {

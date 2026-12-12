@@ -1,17 +1,35 @@
 import type { JSX } from 'react'
-import type { ModelKind, ModelSetting, ModelSettings, ModelSettingsUpdate } from '@/shared/model/model-settings'
-import { ActionIcon, Button, Checkbox, Skeleton, Tabs } from '@mantine/core'
+import type { FeatureModelSettings, ModelKind, ModelSetting, ModelSettings, ModelSettingsUpdate } from '@/shared/model/model-settings'
+import { ActionIcon, Button, Checkbox, Select, Skeleton, Tabs } from '@mantine/core'
 import { useEffect, useRef, useState } from 'react'
 import { ComposerIcon } from '@/pages/studio/ui/composer-icon'
-import { modelIdentityKey, modelProviderLabel } from '@/shared/model/model-settings'
+import { modelIdentityKey, modelKinds, modelProviderLabel } from '@/shared/model/model-settings'
 import { ConsoleLayout } from './console-layout'
+import { ConsoleSettingsRow, ConsoleSettingsTable } from './console-settings-table'
 import qiniuLogo from './qiniu-color.svg'
 import volcengineLogo from './volcengine-color.svg'
 
-const labels = { image: '图片生成', video: '视频生成' } satisfies Record<ModelKind, string>
+const labels = { image: '图片生成', video: '视频生成', text: '文本模型' } satisfies Record<ModelKind, string>
+const settingsTabs = [...modelKinds, 'features'] as const
 const cellClass = 'px-2 py-1 sm:px-4'
+const automatic = 'automatic'
+const featureRows = [
+  {
+    key: 'agent',
+    label: 'Agent 对话',
+    description: '新 Agent 会话默认选中的模型。',
+    automaticLabel: '自动选择',
+  },
+  {
+    key: 'title',
+    label: '会话自动命名',
+    description: '生成新会话标题。',
+    automaticLabel: '跟随 Agent 默认模型',
+  },
+] as const
 
 const channelLogos: Partial<Record<string, string>> = {
+  'qiniu': qiniuLogo,
   'qiniu-queue': qiniuLogo,
   'qiniu-volcengine': qiniuLogo,
   'volcengine': volcengineLogo,
@@ -27,8 +45,10 @@ async function requestSettings(signal?: AbortSignal, update?: ModelSettingsUpdat
       body: JSON.stringify(update),
     }),
   })
-  if (!response.ok)
-    throw new Error('无法读取或保存模型配置。')
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    throw new Error(body?.error || '模型配置保存失败，已恢复原设置。')
+  }
   return response.json()
 }
 
@@ -132,6 +152,7 @@ function ModelTable({ kind, models, saving, update }: {
                   <div className="flex min-w-0 items-center gap-2 data-[disabled=true]:opacity-65" data-disabled={!model.enabled}>
                     <span className="grid size-5 shrink-0 place-items-center text-[#b7b7bd]"><ComposerIcon name={kind} /></span>
                     <span className="truncate" title={model.name}>{model.name}</span>
+                    {model.acceptsImages && <span className="shrink-0 text-xs text-[#aaaab0]">支持图片</span>}
                   </div>
                 </th>
                 <td className={`${cellClass} text-sm text-[#aaaab0]`}>
@@ -165,11 +186,73 @@ function ModelTable({ kind, models, saving, update }: {
   )
 }
 
+function FeatureModelTable({ settings, saving, update }: {
+  settings: ModelSettings
+  saving: boolean
+  update: (features: FeatureModelSettings) => void
+}): JSX.Element {
+  const enabledModels = new Map(settings.text.filter(model => model.enabled).map(model => [
+    modelIdentityKey(model),
+    model,
+  ]))
+  const options = Array.from(enabledModels, ([value, model]) => ({ value, label: model.name }))
+
+  return (
+    <ConsoleSettingsTable label="功能模型" columns={['功能', '描述', '模型']} saving={saving}>
+      {featureRows.map(({ key, label, description, automaticLabel }) => {
+        const selected = settings.features[key]
+        const value = selected
+          ? modelIdentityKey(selected)
+          : automatic
+        const logo = selected && channelLogos[selected.provider]
+        const unavailable = selected && !enabledModels.has(value)
+        return (
+          <ConsoleSettingsRow key={key} label={label} description={description}>
+            <Select
+              aria-label={label}
+              size="sm"
+              value={value}
+              disabled={saving}
+              searchable
+              allowDeselect={false}
+              nothingFoundMessage="没有匹配的模型"
+              leftSection={logo && <img src={logo} alt="" className="size-4 object-contain" />}
+              data={[
+                { value: automatic, label: automaticLabel },
+                ...options,
+                ...(unavailable
+                  ? [
+                      { value, label: `${selected.modelId}（暂不可用）`, disabled: true },
+                    ]
+                  : []),
+              ]}
+              onChange={(value) => {
+                if (value === automatic) {
+                  update({ ...settings.features, [key]: null })
+                  return
+                }
+                const model = value && enabledModels.get(value)
+                if (model) {
+                  const { provider, modelId } = model
+                  update({
+                    ...settings.features,
+                    [key]: { provider, modelId },
+                  })
+                }
+              }}
+            />
+          </ConsoleSettingsRow>
+        )
+      })}
+    </ConsoleSettingsTable>
+  )
+}
+
 export function ModelSettingsConsole(): JSX.Element {
-  const [kind, setKind] = useState<ModelKind>('image')
+  const [kind, setKind] = useState<(typeof settingsTabs)[number]>('image')
   const [settings, setSettings] = useState<ModelSettings>()
   const [loadError, setLoadError] = useState(false)
-  const [saveError, setSaveError] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [saving, setSaving] = useState(false)
   const pending = useRef(false)
@@ -186,22 +269,21 @@ export function ModelSettingsConsole(): JSX.Element {
     return () => controller.abort()
   }, [attempt])
 
-  async function update(models: ModelSetting[]): Promise<void> {
+  async function save(update: ModelSettingsUpdate, next: ModelSettings): Promise<void> {
     if (!settings || pending.current)
       return
     pending.current = true
     setSaving(true)
-    setSaveError(false)
-    setSettings({ ...settings, [kind]: models })
+    setSaveError('')
+    setSettings(next)
     try {
-      setSettings(await requestSettings(undefined, {
-        kind,
-        models: models.map(({ provider, modelId, enabled }) => ({ provider, modelId, enabled })),
-      }))
+      setSettings(await requestSettings(undefined, update))
     }
-    catch {
+    catch (error) {
       setSettings(settings)
-      setSaveError(true)
+      setSaveError(error instanceof Error
+        ? error.message
+        : '模型配置保存失败，已恢复原设置。')
     }
     finally {
       pending.current = false
@@ -209,24 +291,43 @@ export function ModelSettingsConsole(): JSX.Element {
     }
   }
 
+  const table = settings && (kind === 'features'
+    ? (
+        <FeatureModelTable
+          settings={settings}
+          saving={saving}
+          update={features => save({ kind, features }, { ...settings, features })}
+        />
+      )
+    : (
+        <ModelTable
+          key={kind}
+          kind={kind}
+          models={settings[kind]}
+          saving={saving}
+          update={models => save({
+            kind,
+            models: models.map(({ provider, modelId, enabled }) => ({ provider, modelId, enabled })),
+          }, { ...settings, [kind]: models })}
+        />
+      ))
+
   return (
     <ConsoleLayout section="models">
       <main className="min-w-0 px-3 py-7 sm:px-8 sm:py-9">
         <h1 className="m-0 mb-5 text-[23px] font-semibold">模型配置</h1>
         <Tabs
           value={kind}
-          onChange={value => setKind(value === 'video'
-            ? 'video'
-            : 'image')}
+          onChange={value => setKind(settingsTabs.find(item => item === value) ?? 'image')}
         >
           <Tabs.List aria-label="模型类别" mb="md">
-            <Tabs.Tab value="image">{labels.image}</Tabs.Tab>
-            <Tabs.Tab value="video">{labels.video}</Tabs.Tab>
+            {modelKinds.map(item => <Tabs.Tab key={item} value={item}>{labels[item]}</Tabs.Tab>)}
+            <Tabs.Tab value="features">功能模型</Tabs.Tab>
           </Tabs.List>
-          {saveError && <p role="alert" className="mb-3 text-sm text-[#ffaaa7]">模型配置保存失败，已恢复原设置。</p>}
+          {saveError && <p role="alert" className="mb-3 text-sm text-[#ffaaa7]">{saveError}</p>}
           <Tabs.Panel value={kind} aria-busy={!settings && !loadError}>
             {settings
-              ? <ModelTable key={kind} kind={kind} models={settings[kind]} saving={saving} update={update} />
+              ? table
               : loadError
                 ? (
                     <div className="flex items-center gap-2">

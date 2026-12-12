@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 
 const navClass = 'flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[#dddde0] no-underline hover:bg-white/8 aria-[current=page]:bg-[#28282b] aria-[current=page]:text-white'
 
-export function ConsoleLayout({ section, children }: { section: 'storage' | 'providers' | 'models', children: ReactNode }): JSX.Element {
+export function ConsoleLayout({ section, children }: { section: 'storage' | 'providers' | 'models' | 'search-providers' | 'services', children: ReactNode }): JSX.Element {
   return (
     <div className="min-h-dvh bg-[#161616] text-[#f1f1f2] sm:grid sm:grid-cols-[208px_minmax(0,1fr)]">
       <aside className="border-white/8 bg-[#121212] px-4 py-5 sm:min-h-dvh sm:border-e" aria-label="控制台侧栏">
@@ -48,6 +48,33 @@ export function ConsoleLayout({ section, children }: { section: 'storage' | 'pro
               <path d="M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4" />
             </svg>
             模型配置
+          </Link>
+          <Link
+            to="/console/search-providers"
+            aria-current={section === 'search-providers'
+              ? 'page'
+              : undefined}
+            className={navClass}
+          >
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m16 16 4 4" />
+            </svg>
+            搜索供应商
+          </Link>
+          <Link
+            to="/console/services"
+            aria-current={section === 'services'
+              ? 'page'
+              : undefined}
+            className={navClass}
+          >
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+              <path d="M4 7h4m4 0h8M4 17h8m4 0h4" />
+              <circle cx="10" cy="7" r="2" />
+              <circle cx="14" cy="17" r="2" />
+            </svg>
+            服务设置
           </Link>
         </nav>
       </aside>

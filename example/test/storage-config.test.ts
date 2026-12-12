@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
-import { getMediaFiles, storageConfigRequest } from '../src/server/storage-config'
+import { getMediaFiles, readStorageServiceSettings, setDefaultStorageConfig, storageConfigRequest } from '../src/server/storage-config'
 
 const { upload, url, deleteObject, adapter } = vi.hoisted(() => ({
   upload: vi.fn(),
@@ -65,6 +65,8 @@ it('stores credentials encrypted, tests the configured provider and resets verif
     expect(readFileSync(join(directory, 'storage-configs.sqlite')).includes(Buffer.from(tos.secretAccessKey))).toBe(false)
     expect(statSync(join(directory, '.storage-config.key')).mode & 0o777).toBe(0o600)
     expect((await request('POST', { provider: 'tos', action: 'default' })).status).toBe(400)
+    expect(readStorageServiceSettings()).toEqual({ provider: null, defaultProvider: null, options: [] })
+    expect(() => setDefaultStorageConfig('tos')).toThrow('请先通过连接测试')
 
     const tested = await request('POST', { provider: 'tos', action: 'test' })
     expect((await tested.json()).item.status).toBe('passed')
@@ -74,6 +76,13 @@ it('stores credentials encrypted, tests the configured provider and resets verif
     expect(deleteObject).toHaveBeenCalledWith(upload.mock.calls.at(-1)?.[0])
     expect(getObject).toHaveBeenCalledWith('https://storage.example.com/signed-test?signature=test', expect.objectContaining({ redirect: 'error' }))
     expect(getMediaFiles().provider).toBe('tos')
+    expect(readStorageServiceSettings()).toEqual({
+      provider: 'tos',
+      defaultProvider: null,
+      options: [
+        { provider: 'tos', name: tos.name, bucket: tos.bucket },
+      ],
+    })
     const oss = {
       ...tos,
       provider: 'oss',
@@ -83,10 +92,16 @@ it('stores credentials encrypted, tests the configured provider and resets verif
     await request('PUT', oss)
     await request('POST', { provider: 'oss', action: 'test' })
     expect(() => getMediaFiles()).toThrow('选择默认对象存储')
+    expect(readStorageServiceSettings().provider).toBeNull()
+    expect(readStorageServiceSettings().options.map(config => config.provider)).toEqual(['tos', 'oss'])
     expect((await (await request('POST', { provider: 'tos', action: 'default' })).json()).item.isDefault).toBe(true)
     expect(getMediaFiles().provider).toBe('tos')
+    expect(setDefaultStorageConfig('oss').isDefault).toBe(true)
+    expect(readStorageServiceSettings().provider).toBe('oss')
+    expect(readStorageServiceSettings().defaultProvider).toBe('oss')
     expect(getMediaFiles('oss').provider).toBe('oss')
     await request('DELETE', undefined, '?provider=oss')
+    expect(readStorageServiceSettings().provider).toBe('tos')
 
     getObject.mockReset().mockImplementation(async () => new Response(upload.mock.calls.at(-1)?.[1].toString()))
     expect((await (await request('POST', { provider: 'tos', action: 'test' })).json()).item).toMatchObject({

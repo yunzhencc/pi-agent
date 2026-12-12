@@ -60,6 +60,22 @@ function historyDraftMode(id: string): CreationMode {
     : 'agent'
 }
 
+function validateAgentSelection(configured: boolean, model: { acceptsImages: boolean } | undefined, hasImages: boolean): string | undefined {
+  if (configured && !model)
+    return '请选择已启用的文本模型。'
+  if (hasImages && !model?.acceptsImages)
+    return '此对话包含参考图，请切换到支持图片的 Agent 模型。'
+}
+
+function filterAgentImageModels(hasImages: boolean, agentCatalog: StudioCatalogs['agent']): StudioCatalogs['agent'] {
+  if (!hasImages || !agentCatalog)
+    return null
+  return {
+    ...agentCatalog,
+    models: agentCatalog.models.filter(model => model.acceptsImages),
+  }
+}
+
 export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
   const [selectedModels, setSelectedModels] = useState<Partial<Record<CreationMode, string>>>({})
   const { agent, isReady } = useAgent({ agentId: 'default' })
@@ -328,9 +344,9 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
     }
   }, [historyKey, isReady, threadId])
 
-  const agentAcceptsImages = agentModel?.acceptsImages
-  const agentImageRestricted = mode === 'agent' && !agentAcceptsImages
-    && (references.length > 0 || historyMessages.some(message => message.references?.length))
+  const agentHasImages = mode === 'agent' && (references.length > 0 || historyMessages.some(message => message.references?.length))
+  const agentSendError = validateAgentSelection(Boolean(catalogs.agent), agentModel, agentHasImages)
+  const availableModels = filterAgentImageModels(agentHasImages, catalogs.agent) ?? modelCatalog
   const quoteUnavailable = quoteRestriction(mode, videoModel, busy || !restored)
   const visibleGeneration = showingHistory ? activeRun?.generation : undefined
   const showStartLayout = isDraftThread && !activeRun?.generation
@@ -630,9 +646,22 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
       })
       const subscription = sessionAgent.subscribe({
         onMessagesChanged: ({ messages }) => updateRun(threadId, {
-          ...run,
+          ...(runs.current.get(threadId) ?? run),
           messages: messages.filter(message => !previousIds.has(message.id)),
         }),
+        onCustomEvent: ({ event }) => {
+          if (event.name !== 'web_search')
+            return
+          const { status, query } = event.value ?? {}
+          if (status !== 'finished' && (status !== 'started' || typeof query !== 'string'))
+            return
+          updateRun(threadId, {
+            ...(runs.current.get(threadId) ?? run),
+            searchQuery: status === 'started'
+              ? query
+              : undefined,
+          })
+        },
         onRunFailed: ({ error: cause }) => { error = cause.message },
         onRunErrorEvent: ({ event }) => { error = event.message },
       })
@@ -674,8 +703,8 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
       return
     }
     if (mode === 'agent') {
-      if (agentImageRestricted) {
-        setError('此对话包含参考图，请切换到支持图片的 Agent 模型。')
+      if (agentSendError) {
+        setError(agentSendError)
         return
       }
       await sendAgent()
@@ -870,7 +899,7 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
         ? activeRun?.error
         : undefined),
       referenceCount: references.length,
-      modelCatalog,
+      modelCatalog: availableModels,
       model,
       image: imageModel && imageSettings
         ? { capabilities: imageModel.capabilities, settings: imageSettings, onChange: setImageSettings }

@@ -1,12 +1,10 @@
 import type { ModelProviderConnection, ModelProviderId } from '../shared/model/model-provider-config'
-import { Buffer } from 'node:buffer'
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { modelProviderDefinitions } from '../shared/model/model-provider-config'
-import { readOrCreateConfigKey } from './config-key'
+import { decryptConfigSecret, encryptConfigSecret } from './config-key'
 import { chatDatabasePath } from './history'
 
 const providerSchema = z.enum(['qiniu', 'volcengine'] as const satisfies readonly ModelProviderId[])
@@ -55,21 +53,6 @@ function publicConnection(database: DatabaseSync, provider: ModelProviderId): Mo
   }
 }
 
-function encryptKey(directory: string, provider: ModelProviderId, apiKey: string): string {
-  const nonce = randomBytes(12)
-  const cipher = createCipheriv('aes-256-gcm', readOrCreateConfigKey(join(directory, '.model-provider-config.key')), nonce)
-  cipher.setAAD(Buffer.from(provider))
-  const ciphertext = Buffer.concat([
-    cipher.update(apiKey, 'utf8'),
-    cipher.final(),
-  ])
-  return Buffer.concat([
-    nonce,
-    cipher.getAuthTag(),
-    ciphertext,
-  ]).toString('base64')
-}
-
 export function readModelProviderCredentials(provider: ModelProviderId): { apiKey: string, baseUrl: string } | undefined {
   return withDatabase((database, directory) => {
     const row = database.prepare(`
@@ -78,17 +61,8 @@ export function readModelProviderCredentials(provider: ModelProviderId): { apiKe
     if (!row)
       return undefined
 
-    const encrypted = Buffer.from(String(row.apiKey), 'base64')
-    const key = readFileSync(join(directory, '.model-provider-config.key'))
-    const decipher = createDecipheriv('aes-256-gcm', key, encrypted.subarray(0, 12))
-    decipher.setAAD(Buffer.from(provider))
-    decipher.setAuthTag(encrypted.subarray(12, 28))
-    const apiKey = Buffer.concat([
-      decipher.update(encrypted.subarray(28)),
-      decipher.final(),
-    ]).toString('utf8')
     return {
-      apiKey,
+      apiKey: decryptConfigSecret(join(directory, '.model-provider-config.key'), provider, String(row.apiKey)),
       baseUrl: String(row.baseUrl),
     }
   })
@@ -121,7 +95,7 @@ export async function modelProviderConfigRequest(request: Request): Promise<Resp
           VALUES (?, ?, ?, ?)
           ON CONFLICT(provider) DO UPDATE SET
             displayName = excluded.displayName, baseUrl = excluded.baseUrl, apiKey = excluded.apiKey
-        `).run(provider, displayName, baseUrl, encryptKey(directory, provider, apiKey))
+        `).run(provider, displayName, baseUrl, encryptConfigSecret(join(directory, '.model-provider-config.key'), provider, apiKey))
       }
       else {
         const result = database.prepare(`

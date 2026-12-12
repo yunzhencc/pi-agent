@@ -106,7 +106,7 @@ it('routes an explicitly selected Ark model using saved credentials and stops ne
         kind: 'image',
         models: catalog.image.map(item => ({ ...item, enabled: item !== ark })),
       }),
-    }), catalog)
+    }), { ...catalog, text: [] })
     assert.equal(save.status, 200)
     assert(!getMediaModels().image.models.some(item => item.provider === ark.provider && item.id === ark.modelId))
     assert.equal((await generateMedia(request(input))).status, 400)

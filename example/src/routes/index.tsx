@@ -5,12 +5,12 @@ import { createServerFn } from '@tanstack/react-start'
 import { StudioLoading, StudioPage } from '@/pages/studio'
 
 const getCreationModels = createServerFn({ method: 'GET' }).handler(async () => {
-  const [{ agentModels }, { getMediaModels }] = await Promise.all([
+  const [{ getAgentModels }, { getMediaModels }] = await Promise.all([
     import('../server/agent'),
     import('../server/media'),
   ])
   return {
-    agent: agentModels,
+    agent: getAgentModels(),
     ...getMediaModels(),
   } satisfies StudioCatalogs
 })

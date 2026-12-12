@@ -45,10 +45,16 @@ interface ConfigRow {
   isDefault: number
 }
 
-interface PublicConfig extends Pick<ConfigRow, 'provider' | 'name' | 'bucket' | 'region' | 'endpoint' | 'status'> {
+export interface PublicStorageConfig extends Pick<ConfigRow, 'provider' | 'name' | 'bucket' | 'region' | 'endpoint' | 'status'> {
   hasCredentials: boolean
   testMessage?: string
   isDefault: boolean
+}
+
+export interface StorageServiceSettings {
+  provider: string | null
+  defaultProvider: string | null
+  options: Pick<PublicStorageConfig, 'provider' | 'name' | 'bucket'>[]
 }
 
 class ConfigError extends Error {
@@ -56,6 +62,8 @@ class ConfigError extends Error {
     super(message)
   }
 }
+
+export { ConfigError as StorageConfigError }
 
 function consoleDatabase(): DatabaseSync {
   const directory = dirname(chatDatabasePath())
@@ -119,7 +127,7 @@ function decryptCredentials(row: ConfigRow): { accessKeyId: string, secretAccess
   ]).toString())
 }
 
-function publicConfig({ provider, name, bucket, region, endpoint, credentials, status, testMessage, isDefault }: ConfigRow): PublicConfig {
+function publicConfig({ provider, name, bucket, region, endpoint, credentials, status, testMessage, isDefault }: ConfigRow): PublicStorageConfig {
   return {
     provider,
     name,
@@ -137,7 +145,7 @@ function readConfig(database: DatabaseSync, provider: Provider): ConfigRow | und
   return database.prepare('SELECT * FROM storage_configs WHERE provider = ?').get(provider) as ConfigRow | undefined
 }
 
-function saveConfig(input: ConfigInput): PublicConfig {
+function saveConfig(input: ConfigInput): PublicStorageConfig {
   const endpoint = new URL(input.endpoint)
   if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.port || endpoint.pathname !== '/' || endpoint.search || endpoint.hash || !providerHosts[input.provider].test(endpoint.hostname))
     throw new ConfigError('请输入该厂商的 HTTPS 外网 S3 Endpoint。')
@@ -179,6 +187,27 @@ function filesForConfig(row: ConfigRow, timeout?: number): Files {
   })
 }
 
+function readVerifiedConfigs(database: DatabaseSync): ConfigRow[] {
+  return database.prepare('SELECT * FROM storage_configs WHERE status = \'passed\' ORDER BY rowid').all() as (ConfigRow & Record<string, string | number | null>)[]
+}
+
+function effectiveConfig(verified: ConfigRow[]): ConfigRow | undefined {
+  return verified.length === 1
+    ? verified[0]
+    : verified.find(row => row.isDefault)
+}
+
+export function readStorageServiceSettings(): StorageServiceSettings {
+  return withDatabase((database) => {
+    const verified = readVerifiedConfigs(database)
+    return {
+      provider: effectiveConfig(verified)?.provider ?? null,
+      defaultProvider: verified.find(row => row.isDefault)?.provider ?? null,
+      options: verified.map(({ provider, name, bucket }) => ({ provider, name, bucket })),
+    }
+  })
+}
+
 export function getMediaFiles(provider?: string): { provider: string, files: Files } {
   const row = withDatabase((database) => {
     if (provider !== undefined) {
@@ -187,13 +216,13 @@ export function getMediaFiles(provider?: string): { provider: string, files: Fil
         throw new ConfigError('找不到该文件对应的对象存储配置。')
       return saved
     }
-    const verified = database.prepare('SELECT * FROM storage_configs WHERE status = \'passed\' ORDER BY isDefault DESC LIMIT 2').all() as (ConfigRow & Record<string, string | number | null>)[]
-    const first = verified[0]
-    if (!first)
+    const verified = readVerifiedConfigs(database)
+    if (!verified.length)
       throw new ConfigError('请在控制台配置对象存储并通过连接测试。')
-    if (verified.length > 1 && !first.isDefault)
+    const selected = effectiveConfig(verified)
+    if (!selected)
       throw new ConfigError('请在控制台选择默认对象存储。')
-    return first
+    return selected
   })
   return {
     provider: row.provider,
@@ -274,7 +303,7 @@ async function probeConfig(row: ConfigRow): Promise<string | null> {
   return failure
 }
 
-async function testConfig(provider: Provider): Promise<PublicConfig> {
+async function testConfig(provider: Provider): Promise<PublicStorageConfig> {
   const row = withDatabase(database => readConfig(database, provider))
   if (!row)
     throw new ConfigError('找不到该存储配置。', 404)
@@ -290,7 +319,11 @@ async function testConfig(provider: Provider): Promise<PublicConfig> {
   })
 }
 
-function setDefault(provider: Provider): PublicConfig {
+export function setDefaultStorageConfig(input: unknown): PublicStorageConfig {
+  const parsed = providerSchema.safeParse(input)
+  if (!parsed.success)
+    throw new ConfigError('请选择已通过连接测试的对象存储。')
+  const provider = parsed.data
   return withDatabase((database) => {
     database.exec('BEGIN IMMEDIATE')
     try {
@@ -340,7 +373,7 @@ export async function storageConfigRequest(request: Request): Promise<Response> 
     return Response.json({
       item: action === 'test'
         ? await testConfig(provider)
-        : setDefault(provider),
+        : setDefaultStorageConfig(provider),
     })
   }
   catch (error) {

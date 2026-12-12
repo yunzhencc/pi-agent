@@ -98,12 +98,12 @@ function StorageMark({ provider, compact = false }: { provider: Provider, compac
   )
 }
 
-function CardActions({ item, busy, onEdit, onDelete, onAction }: {
+function CardActions({ item, busy, onEdit, onDelete, onTest }: {
   item: StorageItem
   busy: boolean
   onEdit: () => void
   onDelete: () => void
-  onAction: (action: 'test' | 'default') => void
+  onTest: () => void
 }): JSX.Element {
   const actionClass = 'rounded-md! enabled:hover:bg-white/10!'
   return (
@@ -114,17 +114,9 @@ function CardActions({ item, busy, onEdit, onDelete, onAction }: {
         </ActionIcon>
       </Tooltip>
       <Tooltip label="测试连接">
-        <ActionIcon className={actionClass} variant="subtle" color="gray" size={25} disabled={busy} aria-label={`测试连接 ${item.name}`} onClick={() => onAction('test')}>
+        <ActionIcon className={actionClass} variant="subtle" color="gray" size={25} disabled={busy} aria-label={`测试连接 ${item.name}`} onClick={onTest}>
           <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
             <path d="M9 7h6v5a3 3 0 0 1-6 0V7Zm1-4v4m4-4v4m-2 8v6" />
-          </svg>
-        </ActionIcon>
-      </Tooltip>
-      <Tooltip label={item.isDefault ? '已设为默认' : '设为默认'}>
-        <ActionIcon className={actionClass} variant="subtle" color="gray" size={25} disabled={busy || item.status !== 'passed' || item.isDefault} aria-label={`${item.isDefault ? '已设为默认' : '设为默认'} ${item.name}`} onClick={() => onAction('default')}>
-          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="9" fill={item.isDefault ? 'currentColor' : 'none'} />
-            <path d="m8 12 2.5 2.5L16 9" stroke={item.isDefault ? 'var(--mantine-color-dark-7)' : 'currentColor'} />
           </svg>
         </ActionIcon>
       </Tooltip>
@@ -238,20 +230,17 @@ export function StorageConsole(): JSX.Element {
     }
   }
 
-  async function runAction(provider: Provider, action: 'test' | 'default'): Promise<void> {
+  async function testConnection(provider: Provider): Promise<void> {
     setBusy(true)
     setError('')
-    if (action === 'test')
-      setTesting(provider)
+    setTesting(provider)
     try {
-      const { item } = await requestStorage<{ item: StorageItem }>('POST', { provider, action })
-      if (action === 'test' && item.status === 'failed')
+      const { item } = await requestStorage<{ item: StorageItem }>('POST', { provider, action: 'test' })
+      if (item.status === 'failed')
         setError(item.testMessage ?? '连接测试失败。')
       setItems(current => current.map(existing => existing.provider === item.provider
         ? item
-        : action === 'default'
-          ? { ...existing, isDefault: false }
-          : existing))
+        : existing))
     }
     catch (cause) {
       setError((cause as Error).message)
@@ -365,7 +354,7 @@ export function StorageConsole(): JSX.Element {
                   setFormError('')
                   setRemoval(item)
                 }}
-                onAction={action => void runAction(item.provider, action)}
+                onTest={() => void testConnection(item.provider)}
               />
             </article>
           ))}

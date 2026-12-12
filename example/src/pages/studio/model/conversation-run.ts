@@ -6,6 +6,7 @@ export interface ConversationRun {
   mode: CreationMode
   messages?: (AbstractAgent['messages'][number] & Pick<ChatMessage, 'documentAttachments' | 'documentPositions' | 'references' | 'referencePositions'>)[]
   generation?: GenerationDetails
+  searchQuery?: string
   pending: boolean
   revision: number
   error?: string
