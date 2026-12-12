@@ -11,7 +11,7 @@ export default defineConfig({
     'volcengine': 'src/providers/volcengine.ts',
   },
   format: 'esm',
-  target: 'node22.19',
+  target: 'node24',
   dts: true,
   exports: true,
   publint: true,

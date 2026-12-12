@@ -402,3 +402,76 @@ it('submits O1 frames and video editing, preserves inputs for replay and checks 
     rmSync(directory, { recursive: true, force: true })
   }
 })
+
+it('submits a queued Wan video, queries it once per step and only downloads during delivery', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'chat-queued-video-'))
+  vi.stubEnv('CHAT_DB_PATH', join(directory, 'chat.sqlite'))
+  vi.stubEnv('QINIU_API_KEY', 'video-stage-key')
+  vi.resetModules()
+  const { executeQueuedMedia, prepareQueuedMedia } = await import('../src/server/media')
+  const { readHistory } = await import('../src/server/history')
+  const ticket = {
+    requestId: 'wan-task-9',
+    statusUrl: 'https://api.qnaigc.com/queue/status',
+    resultUrl: 'https://api.qnaigc.com/queue/result',
+  }
+  const getStatus = vi.fn().mockResolvedValueOnce('running').mockResolvedValueOnce('completed')
+  const getResult = vi.fn().mockResolvedValue({ url: 'https://aitoken-video.qnaigc.com/clip.mp4' })
+  const mp4 = Buffer.from('0000000c6674797069736f6d', 'hex')
+  const fetch = vi.fn().mockImplementation(() => Promise.resolve(new Response(mp4)))
+  submit.mockResolvedValue(ticket)
+  createVideoClient.mockReturnValue({
+    submit,
+    getStatus,
+    getResult,
+    waitForResult,
+  })
+  vi.stubGlobal('fetch', fetch)
+  try {
+    const request = new Request('http://localhost/api/videos?sessionId=queued-video', {
+      method: 'POST',
+      body: JSON.stringify({
+        model: 'alibaba/wan-3.0-prime',
+        prompt: 'A river flows',
+      }),
+    })
+    const queued = await prepareQueuedMedia(request, 'video')
+    assert(!(queued instanceof Response))
+    assert.equal(queued.stage, 'submit')
+    const initial = { id: 'local-video-task', ...queued }
+    const signal = new AbortController().signal
+    const withLease = async <T>(action: () => T): Promise<T> => action()
+    const advance = (step: Pick<typeof initial, 'payload'> & { stage: 'sync' | 'submit' | 'poll' | 'deliver' }) => executeQueuedMedia(
+      { id: initial.id, threadId: initial.threadId, ...step },
+      signal,
+      withLease,
+    )
+    const submitted = await advance(initial)
+    assert('stage' in submitted)
+    assert.equal(submitted.stage, 'poll')
+    assert.deepEqual(submitted.payload.pending?.[0].ticket, ticket)
+    const waiting = await advance(submitted)
+    assert('stage' in waiting)
+    assert.equal(waiting.stage, 'poll')
+    assert.equal(getStatus.mock.calls.length, 1)
+    const complete = await advance(waiting)
+    assert('stage' in complete)
+    assert.equal(complete.stage, 'deliver')
+    assert.equal(getStatus.mock.calls.length, 2)
+    assert.equal(getResult.mock.calls.length, 0)
+
+    const delivered = await advance(complete)
+    assert('status' in delivered)
+    assert.equal(delivered.status, 'succeeded')
+    assert.equal(getResult.mock.calls.length, 1)
+    assert.equal(fetch.mock.calls.length, 1)
+    const saved = readHistory(queued.threadId)
+    assert.equal(saved[0]?.id, initial.id)
+    assert(saved[1]?.video)
+  }
+  finally {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    rmSync(directory, { recursive: true, force: true })
+  }
+})

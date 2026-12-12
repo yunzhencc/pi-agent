@@ -123,11 +123,12 @@ function requestedRatio(value?: string): number | undefined {
     return width / height
 }
 
-export function GenerationCard({ prompt, details, artifacts, pending, error, disabled, onEdit, onRetry, onPreview, onQuote, quoteUnavailable, onQuoteVideo, videoQuoteUnavailable }: {
+export function GenerationCard({ prompt, details, artifacts, pending, queued, error, disabled, onEdit, onRetry, onPreview, onQuote, quoteUnavailable, onQuoteVideo, videoQuoteUnavailable }: {
   prompt: string
   details?: GenerationDetails
   artifacts: readonly GenerationArtifact[]
   pending?: boolean
+  queued?: boolean
   error?: string
   disabled?: boolean
   onEdit?: () => void
@@ -296,20 +297,20 @@ export function GenerationCard({ prompt, details, artifacts, pending, error, dis
                       : undefined}
                     aria-hidden={index > 0 || undefined}
                   >
-                    生成中
+                    {queued ? '排队中' : '生成中'}
                   </span>
                 )
               : pending
-                ? '生成中…'
+                ? queued ? '排队中…' : '生成中…'
                 : '生成失败'}
           </div>
         ))}
       </div>
       {pending && !imageLayout && (
         <p className="m-0 text-[12px] text-[#aeb0b5]" role="status">
-          正在生成
-          {kind}
-          …
+          {queued
+            ? `${kind}等待生成…`
+            : `正在生成${kind}…`}
         </p>
       )}
       {error && <p className="m-0 text-[12px] text-[#aeb0b5]" role="alert">{error}</p>}

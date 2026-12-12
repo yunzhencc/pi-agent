@@ -2,6 +2,7 @@ import type { ConversationHistory, DocumentPosition } from '@/shared/api'
 import { createFileRoute } from '@tanstack/react-router'
 import { summarizeTitle } from '@/server/agent'
 import { resolveDocumentAttachments } from '@/server/documents'
+import { withIdleGenerationThread } from '@/server/generation-queue'
 import { claimSessionMode, deleteThread, isDeletedThread, isGenerationMode, parseThreadCursor, readGenerations, readHistory, readHistoryPage, readSessionMode, readThreadPage, readThreadTitle, readTitlePrompt, renameThread, saveAutomaticTitle, saveMessage, switchSessionMode } from '@/server/history'
 import { removeThreadMedia, resolveReferences } from '@/server/media'
 import { validReferencePositions } from '@/shared/api'
@@ -103,9 +104,10 @@ export const Route = createFileRoute('/api/history')({
         const positions: unknown = message.documentPositions
         if (positions !== undefined && !validDocumentPositions(positions, message.content.length, documentAttachments?.length ?? 0))
           return Response.json({ error: '文档附件位置无效。' }, { status: 400 })
-        if (message.role === 'assistant'
-          ? readSessionMode(threadId) !== 'agent'
-          : !claimSessionMode(threadId, 'agent')) {
+        const access = await withIdleGenerationThread(threadId, () => message.role === 'assistant'
+          ? readSessionMode(threadId) === 'agent'
+          : claimSessionMode(threadId, 'agent'))
+        if (access.busy || !access.value) {
           return Response.json({ error: '此对话无法发送 Agent 消息。' }, { status: 409 })
         }
         if (!saveMessage(threadId, {
@@ -128,7 +130,8 @@ export const Route = createFileRoute('/api/history')({
         const input = await request.json().catch(() => null)
         if (!threadId || !/^[a-z0-9-]{1,64}$/i.test(threadId) || !isGenerationMode(input?.mode))
           return Response.json({ error: '无效的生成模式。' }, { status: 400 })
-        if (!switchSessionMode(threadId, input.mode))
+        const result = await withIdleGenerationThread(threadId, () => switchSessionMode(threadId, input.mode))
+        if (result.busy || !result.value)
           return Response.json({ error: '此对话无法切换生成模式。' }, { status: 409 })
         return new Response(null, { status: 204 })
       },
@@ -162,9 +165,10 @@ export const Route = createFileRoute('/api/history')({
         const threadId = new URL(request.url).searchParams.get('sessionId')
         if (!threadId || !/^[a-z0-9-]{1,64}$/i.test(threadId))
           return Response.json({ error: '无效的会话。' }, { status: 400 })
-        const files = deleteThread(threadId)
-        if (files === 'busy')
+        const result = await withIdleGenerationThread(threadId, () => deleteThread(threadId))
+        if (result.busy || result.value === 'busy')
           return Response.json({ error: '请等待当前任务结束后再删除对话。' }, { status: 409 })
+        const files = result.value
         if (files === 'missing')
           return Response.json({ error: '找不到此对话。' }, { status: 404 })
         await removeThreadMedia(files)

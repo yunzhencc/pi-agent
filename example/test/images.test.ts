@@ -287,3 +287,84 @@ it('submits a Kling series once and replays all images from the saved settings',
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+it('persists a provider ticket across queue stages and publishes its image once', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'chat-queued-image-'))
+  vi.stubEnv('CHAT_DB_PATH', join(directory, 'chat.sqlite'))
+  vi.stubEnv('QINIU_API_KEY', 'stage-test-key')
+  vi.resetModules()
+  const { executeQueuedMedia, prepareQueuedMedia } = await import('../src/server/media')
+  const { readHistory } = await import('../src/server/history')
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aVyQAAAAASUVORK5CYII=', 'base64')
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ request_id: 'qiniu-task-9' }))
+    .mockResolvedValueOnce(Response.json({ status: 'IN_PROGRESS' }))
+    .mockResolvedValueOnce(Response.json({ status: 'COMPLETED' }))
+    .mockResolvedValueOnce(Response.json({
+      images: [
+        { url: 'https://aitoken-image.qnaigc.com/image.png' },
+      ],
+    }))
+    .mockResolvedValueOnce(new Response(png, {
+      headers: { 'content-type': 'image/png' },
+    }))
+  vi.stubGlobal('fetch', fetch)
+  try {
+    const prepared = await prepareQueuedMedia(new Request('http://localhost/api/images?sessionId=queued-image', {
+      method: 'POST',
+      body: JSON.stringify({ prompt: 'Draw an image' }),
+    }))
+    assert(!(prepared instanceof Response))
+    assert.equal(prepared.stage, 'submit')
+    const first = { id: 'local-task', ...prepared }
+    const signal = new AbortController().signal
+    const withLease = async <T>(action: () => T): Promise<T> => action()
+    const advance = (task: Parameters<typeof executeQueuedMedia>[0]) => executeQueuedMedia(
+      {
+        ...task,
+        payload: JSON.parse(JSON.stringify(task.payload)),
+      },
+      signal,
+      withLease,
+    )
+    const submitted = await advance(first)
+    assert('stage' in submitted)
+    assert.equal(submitted.stage, 'poll')
+    assert.equal(submitted.payload.pending?.[0].ticket.requestId, 'qiniu-task-9')
+    assert.equal(fetch.mock.calls.length, 1)
+    assert(!JSON.stringify(submitted.payload).includes('stage-test-key'))
+
+    const stillRunning = await advance({
+      ...first,
+      ...submitted,
+    })
+    assert('stage' in stillRunning)
+    assert.equal(stillRunning.stage, 'poll')
+    assert.equal(stillRunning.delayMs, 2000)
+    assert.equal(fetch.mock.calls.length, 2)
+
+    const complete = await advance({
+      ...first,
+      ...stillRunning,
+    })
+    assert('stage' in complete)
+    assert.equal(complete.stage, 'deliver')
+    assert.equal(fetch.mock.calls.length, 3)
+    const delivery = {
+      ...first,
+      ...complete,
+    }
+    assert.equal((await advance(delivery) as { status: string }).status, 'succeeded')
+    assert.equal((await advance(delivery) as { status: string }).status, 'succeeded')
+    assert.equal(fetch.mock.calls.length, 5)
+    const history = readHistory(prepared.threadId)
+    assert.equal(history.length, 2)
+    assert.equal(history[0].id, 'local-task')
+    assert(history[1].image)
+  }
+  finally {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    rmSync(directory, { recursive: true, force: true })
+  }
+})

@@ -25,7 +25,7 @@
     "dist"
   ],
   "engines": {
-    "node": ">=22.19"
+    "node": ">=24"
   },
   "scripts": {
     "generate-models": "node catalog/generate.ts",

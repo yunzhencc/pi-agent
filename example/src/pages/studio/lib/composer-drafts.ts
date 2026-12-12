@@ -20,17 +20,24 @@ interface StoredComposerInput {
   document: JSONContent
 }
 
+interface SubmittedGenerationDraft {
+  threadId: string
+  key: string
+  document: JSONContent
+}
+
 export const composerInputLimit = 50
 
 const storeName = 'drafts'
 const inputStoreName = 'inputs'
+const submittedDraftStoreName = 'submittedGenerationDrafts'
 const threadIndexName = 'threadId'
 const retention = 30 * 24 * 60 * 60 * 1000
 let database: Promise<IDBDatabase> | undefined
 
 function openComposerDatabase(): Promise<IDBDatabase> {
   database ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('pi-ai-adapters-studio', 4)
+    const request = indexedDB.open('pi-ai-adapters-studio', 5)
     request.onupgradeneeded = (event) => {
       const db = request.result
       const store = db.objectStoreNames.contains(storeName)
@@ -44,6 +51,8 @@ function openComposerDatabase(): Promise<IDBDatabase> {
         const inputs = db.createObjectStore(inputStoreName, { autoIncrement: true })
         inputs.createIndex(threadIndexName, 'threadId')
       }
+      if (event.oldVersion < 5)
+        db.createObjectStore(submittedDraftStoreName).createIndex(threadIndexName, 'threadId')
     }
     request.onsuccess = () => {
       const db = request.result
@@ -153,6 +162,59 @@ export function deleteComposerDrafts(keys: string[]): Promise<void> {
   return updateStore(storeName, (store) => {
     for (const key of keys)
       store.delete(key)
+  })
+}
+
+export function rememberGenerationDraft(threadId: string, jobId: string, key: string, document: JSONContent): Promise<void> {
+  return updateStore(submittedDraftStoreName, (store) => {
+    store.put({
+      threadId,
+      key,
+      document: draftDocument(document),
+    } satisfies SubmittedGenerationDraft, jobId)
+  })
+}
+
+export function forgetGenerationDraft(threadId: string): Promise<void> {
+  return updateStore(submittedDraftStoreName, (store) => {
+    const request = store.index(threadIndexName).getAllKeys(threadId)
+    request.onsuccess = () => {
+      for (const key of request.result)
+        store.delete(key)
+    }
+  })
+}
+
+export async function settleGenerationDraft(threadId: string, jobId: string, completed: boolean): Promise<SubmittedGenerationDraft | undefined> {
+  const db = await openComposerDatabase()
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction([storeName, submittedDraftStoreName], 'readwrite')
+    const submissions = transaction.objectStore(submittedDraftStoreName)
+    const drafts = transaction.objectStore(storeName)
+    let cleared: SubmittedGenerationDraft | undefined
+    transaction.oncomplete = () => resolve(cleared)
+    transaction.onabort = () => reject(transaction.error)
+    const submission = submissions.get(jobId)
+    submission.onsuccess = () => {
+      const submitted = submission.result as SubmittedGenerationDraft | undefined
+      if (submitted?.threadId !== threadId)
+        return
+      submissions.delete(jobId)
+      if (!completed)
+        return
+      const request = drafts.get(submitted.key)
+      request.onsuccess = () => {
+        const draft = request.result as StoredDraft | undefined
+        if (draft && JSON.stringify(draft.document) === JSON.stringify(submitted.document)) {
+          cleared = submitted
+          drafts.put({
+            ...draft,
+            document: undefined,
+            updatedAt: Date.now(),
+          })
+        }
+      }
+    }
   })
 }
 

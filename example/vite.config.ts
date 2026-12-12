@@ -16,7 +16,13 @@ export default defineConfig(({ mode }) => {
   ]
   const serverSettings = [...credentialNames, 'WEB_SEARCH_PROVIDER']
   const repoEnv = loadEnv(mode, fileURLToPath(new URL('../', import.meta.url)), serverSettings)
-  for (const name of [...serverSettings, 'CHAT_MODEL', 'CHAT_DB_PATH']) {
+  for (const name of [
+    ...serverSettings,
+    'CHAT_MODEL',
+    'CHAT_DB_PATH',
+    'GENERATION_DB_PATH',
+    'GENERATION_WORKER',
+  ]) {
     const value = env[name] || repoEnv[name]
     if (process.env[name] === undefined && value)
       process.env[name] = value

@@ -1,9 +1,10 @@
-import type { ImagesOptions, Provider } from '@earendil-works/pi-ai'
+import type { ImageModel, ImagesOptions, Provider } from '@earendil-works/pi-ai'
 import type { QueueImageInput } from '../api/fal-queue-image-generation.js'
-import type { ImageQueueWaitOptions } from '../api/fal-queue-images.js'
+import type { ImageQueueImage, ImageQueueTicket, ImageQueueWaitOptions } from '../api/fal-queue-images.js'
+import type { VideoQueueStatus } from '../api/video-queue.js'
 import type { GenerateImagesRequest, ImageClientCredentials, ImageGenerationClient } from './image-adapter.js'
 import { envApiKeyAuth } from '@earendil-works/pi-ai'
-import { queuedImages } from '../api/fal-queue-image-generation.js'
+import { imageQueueOperations, imageUrls, queuedImages } from '../api/fal-queue-image-generation.js'
 import { qiniuImageUsage } from '../api/qiniu-image-usage.js'
 import { queueEndpoint } from '../api/qiniu-queue.js'
 import { imageAdapter } from './image-adapter.js'
@@ -111,24 +112,19 @@ function klingImagePayload({ prompt, references }: QueueImageInput, options: Ima
   }
 }
 
-function qiniuAdapter(config: QiniuImageProviderOptions): ReturnType<typeof imageAdapter<QiniuGenerateImagesRequest>> {
+function qiniuModels(config: QiniuImageProviderOptions): ImageModel<'qiniu-image-queue'>[] {
   const id = config.id ?? QINIU_QUEUE_IMAGE_MODELS[0].provider
   const endpoint = queueEndpoint(config.baseUrl)
-  const models = QINIU_QUEUE_IMAGE_MODELS.map(model => ({
+  return QINIU_QUEUE_IMAGE_MODELS.map(model => ({
     ...model,
     provider: id,
     baseUrl: endpoint.href,
   }))
+}
 
-  return imageAdapter<QiniuGenerateImagesRequest>({
-    id,
-    name: 'Qiniu Image Queue',
-    baseUrl: endpoint.href,
-    auth: {
-      apiKey: envApiKeyAuth('Qiniu API key', ['QINIU_API_KEY']),
-    },
-    models,
-  }, api, queuedImages<QiniuGenerateImagesRequest>({
+function qiniuQueueConfig(config: QiniuImageProviderOptions): Parameters<typeof queuedImages<QiniuGenerateImagesRequest>>[0] {
+  const endpoint = queueEndpoint(config.baseUrl)
+  return {
     ...config,
     authorization: modelId => modelId === klingImageModel
       ? 'Key'
@@ -159,7 +155,45 @@ function qiniuAdapter(config: QiniuImageProviderOptions): ReturnType<typeof imag
           : {}),
       }
     },
-  }))
+  }
+}
+
+function qiniuAdapter(config: QiniuImageProviderOptions): ReturnType<typeof imageAdapter<QiniuGenerateImagesRequest>> {
+  return imageAdapter<QiniuGenerateImagesRequest>({
+    id: config.id ?? QINIU_QUEUE_IMAGE_MODELS[0].provider,
+    name: 'Qiniu Image Queue',
+    baseUrl: queueEndpoint(config.baseUrl).href,
+    auth: {
+      apiKey: envApiKeyAuth('Qiniu API key', ['QINIU_API_KEY']),
+    },
+    models: qiniuModels(config),
+  }, api, queuedImages<QiniuGenerateImagesRequest>(qiniuQueueConfig(config)))
+}
+
+interface QiniuImageQueueClient {
+  submit: (request: QiniuGenerateImagesRequest, signal?: AbortSignal) => Promise<ImageQueueTicket>
+  getStatus: (ticket: ImageQueueTicket, signal?: AbortSignal) => Promise<VideoQueueStatus>
+  getResult: (ticket: ImageQueueTicket, signal?: AbortSignal) => Promise<string[]>
+  downloadImage: (url: string, signal?: AbortSignal) => Promise<ImageQueueImage>
+}
+
+export function createQiniuImageQueueClient(config: QiniuImageProviderOptions & ImageClientCredentials, modelId: string): QiniuImageQueueClient {
+  const model = qiniuModels(config).find(item => item.id === modelId)
+  if (!model)
+    throw new Error(`Unknown image model: ${modelId}`)
+  const operations = (options?: { signal?: AbortSignal, size?: string, aspectRatio?: string }): ReturnType<typeof imageQueueOperations<QiniuGenerateImagesRequest>> => imageQueueOperations(
+    qiniuQueueConfig(config),
+    model,
+    { apiKey: config.apiKey, fetch: config.fetch, ...options },
+  )
+  return {
+    submit: (request: QiniuGenerateImagesRequest, signal?: AbortSignal) => operations({ signal, size: request.size, aspectRatio: request.aspectRatio }).submit(request),
+    getStatus: (ticket: ImageQueueTicket, signal?: AbortSignal) => operations().getStatus(ticket, signal),
+    async getResult(ticket: ImageQueueTicket, signal?: AbortSignal) {
+      return imageUrls(await operations().getResult(ticket, signal))
+    },
+    downloadImage: (url: string, signal?: AbortSignal) => operations().downloadImage(url, signal),
+  }
 }
 
 export function createQiniuImageProvider(config: QiniuImageProviderOptions = {}): Provider {

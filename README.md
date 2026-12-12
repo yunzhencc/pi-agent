@@ -1,6 +1,6 @@
 # pi-ai-adapters
 
-面向 Pi AI 的供应商适配器。提供 Fal 风格的通用图片队列协议以及七牛和 fal.ai 图片生成适配器，兼容 Node.js 22.19+ 和 Pi AI 1.8.x。
+面向 Pi AI 的供应商适配器。提供 Fal 风格的通用图片队列协议以及七牛和 fal.ai 图片生成适配器，兼容 Node.js 24+ 和 Pi AI 1.8.x。
 
 ## 七牛图片生成
 

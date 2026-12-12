@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConsoleRouteImport } from './routes/console'
+import { Route as ApiGenerationJobsRouteImport } from './routes/api.generation-jobs'
 import { Route as ApiHistoryRouteImport } from './routes/api.history'
 import { Route as ApiImagesRouteImport } from './routes/api.images'
 import { Route as ApiModelProviderConfigRouteImport } from './routes/api.model-provider-config'
@@ -33,6 +34,11 @@ const IndexRoute = IndexRouteImport.update({
 const ConsoleRoute = ConsoleRouteImport.update({
   id: '/console',
   path: '/console',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGenerationJobsRoute = ApiGenerationJobsRouteImport.update({
+  id: '/api/generation-jobs',
+  path: '/api/generation-jobs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHistoryRoute = ApiHistoryRouteImport.update({
@@ -104,6 +110,7 @@ const ConsoleServicesRoute = ConsoleServicesRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/console': typeof ConsoleRoute
+  '/api/generation-jobs': typeof ApiGenerationJobsRoute
   '/api/history': typeof ApiHistoryRoute
   '/api/images': typeof ApiImagesRoute
   '/api/model-provider-config': typeof ApiModelProviderConfigRoute
@@ -121,6 +128,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/console': typeof ConsoleRoute
+  '/api/generation-jobs': typeof ApiGenerationJobsRoute
   '/api/history': typeof ApiHistoryRoute
   '/api/images': typeof ApiImagesRoute
   '/api/model-provider-config': typeof ApiModelProviderConfigRoute
@@ -139,6 +147,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/console': typeof ConsoleRoute
+  '/api/generation-jobs': typeof ApiGenerationJobsRoute
   '/api/history': typeof ApiHistoryRoute
   '/api/images': typeof ApiImagesRoute
   '/api/model-provider-config': typeof ApiModelProviderConfigRoute
@@ -158,6 +167,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/console'
+    | '/api/generation-jobs'
     | '/api/history'
     | '/api/images'
     | '/api/model-provider-config'
@@ -175,6 +185,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/console'
+    | '/api/generation-jobs'
     | '/api/history'
     | '/api/images'
     | '/api/model-provider-config'
@@ -192,6 +203,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/console'
+    | '/api/generation-jobs'
     | '/api/history'
     | '/api/images'
     | '/api/model-provider-config'
@@ -210,6 +222,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ConsoleRoute: typeof ConsoleRoute
+  ApiGenerationJobsRoute: typeof ApiGenerationJobsRoute
   ApiHistoryRoute: typeof ApiHistoryRoute
   ApiImagesRoute: typeof ApiImagesRoute
   ApiModelProviderConfigRoute: typeof ApiModelProviderConfigRoute
@@ -239,6 +252,13 @@ declare module '@tanstack/react-router' {
       path: '/console'
       fullPath: '/console'
       preLoaderRoute: typeof ConsoleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/generation-jobs': {
+      id: '/api/generation-jobs'
+      path: '/api/generation-jobs'
+      fullPath: '/api/generation-jobs'
+      preLoaderRoute: typeof ApiGenerationJobsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/history': {
@@ -338,6 +358,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConsoleRoute: ConsoleRoute,
+  ApiGenerationJobsRoute: ApiGenerationJobsRoute,
   ApiHistoryRoute: ApiHistoryRoute,
   ApiImagesRoute: ApiImagesRoute,
   ApiModelProviderConfigRoute: ApiModelProviderConfigRoute,

@@ -1,3 +1,4 @@
+import type { VideoQueueStatus } from './video-queue.js'
 import { createFalQueueClient, httpUrl } from './fal-queue.js'
 import { readResponseBytes, requestSignal } from './http.js'
 
@@ -34,12 +35,19 @@ export interface ImageQueueClient {
   downloadImage: (url: string, signal?: AbortSignal) => Promise<ImageQueueImage>
 }
 
-export function createImageQueueClient(options: ImageQueueOptions, onResultHeaders?: (headers: Headers) => void): ImageQueueClient {
+interface StagedImageQueueClient extends ImageQueueClient {
+  getStatus: (ticket: ImageQueueTicket, signal?: AbortSignal) => Promise<VideoQueueStatus>
+  getResult: (ticket: ImageQueueTicket, signal?: AbortSignal) => Promise<unknown>
+}
+
+export function createImageQueueClient(options: ImageQueueOptions, onResultHeaders?: (headers: Headers) => void): StagedImageQueueClient {
   const queue = createFalQueueClient(options)
   const transport = options.fetch ?? globalThis.fetch
   const media = new Set(options.mediaOrigins?.map(value => httpUrl(value).origin) ?? [httpUrl(options.baseUrl).origin])
   return {
     submit: queue.submit,
+    getStatus: queue.getStatus,
+    getResult: queue.getResult,
     result: (ticket, wait) => queue.waitForResult(ticket, { ...wait, onResultHeaders }),
     async downloadImage(value, signal) {
       const url = httpUrl(value)

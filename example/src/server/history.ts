@@ -38,7 +38,28 @@ function db(): DatabaseSync {
     return database
   const path = chatDatabasePath()
   mkdirSync(dirname(path), { recursive: true })
-  database = new DatabaseSync(path)
+  const connection = new DatabaseSync(path)
+  try {
+    connection.exec('PRAGMA busy_timeout = 5000')
+    connection.exec('BEGIN IMMEDIATE')
+    try {
+      initializeHistory(connection)
+      connection.exec('COMMIT')
+    }
+    catch (error) {
+      connection.exec('ROLLBACK')
+      throw error
+    }
+  }
+  catch (error) {
+    connection.close()
+    throw error
+  }
+  database = connection
+  return connection
+}
+
+function initializeHistory(database: DatabaseSync): void {
   database.exec(`
     CREATE TABLE IF NOT EXISTS messages (
       id TEXT PRIMARY KEY,
@@ -82,35 +103,19 @@ function db(): DatabaseSync {
   database.exec('CREATE TABLE IF NOT EXISTS media_object_locations (key TEXT PRIMARY KEY, provider TEXT NOT NULL)')
   if (!database.prepare("SELECT 1 FROM pragma_table_info('media_object_locations') WHERE name = 'public_url'").get())
     database.exec('ALTER TABLE media_object_locations ADD COLUMN public_url TEXT')
-  try {
-    migrateGenerationProviders(database)
-  }
-  catch (error) {
-    database.close()
-    database = undefined
-    throw error
-  }
-  return database
+  migrateGenerationProviders(database)
 }
 
 function migrateGenerationProviders(database: DatabaseSync): void {
   if (Number(database.prepare('PRAGMA user_version').get()?.user_version) >= 1)
     return
 
-  database.exec('BEGIN IMMEDIATE')
-  try {
-    database.exec(`
-      UPDATE generation_records
-      SET details = json_set(details, '$.input.provider', 'qiniu-volcengine')
-      WHERE CASE WHEN json_valid(details) THEN json_extract(details, '$.input.provider') END = 'modelink-volcengine';
-      PRAGMA user_version = 1;
-      COMMIT;
-    `)
-  }
-  catch (error) {
-    database.exec('ROLLBACK')
-    throw error
-  }
+  database.exec(`
+    UPDATE generation_records
+    SET details = json_set(details, '$.input.provider', 'qiniu-volcengine')
+    WHERE CASE WHEN json_valid(details) THEN json_extract(details, '$.input.provider') END = 'modelink-volcengine';
+    PRAGMA user_version = 1;
+  `)
 }
 
 export function mediaObjectProvider(key: string): string | undefined {
@@ -345,20 +350,52 @@ export function readGenerations(threadId: string): Record<string, GenerationDeta
     : []))
 }
 
-export function saveMediaExchange(threadId: string, user: ChatMessage & { generation?: GenerationDetails }, assistant: ChatMessage, ...additionalImages: ChatMessage[]): void {
+interface MediaExchangeUser extends ChatMessage {
+  generation?: GenerationDetails
+}
+
+export function hasPublishedMediaExchange(threadId: string, taskId: string): boolean {
+  return Boolean(db().prepare(`
+    SELECT 1 FROM generation_records JOIN messages ON messages.id = generation_records.message_id
+    WHERE messages.id = ? AND messages.thread_id = ? AND messages.role = 'user'
+  `).get(taskId, threadId))
+}
+
+function recordMediaExchange(connection: DatabaseSync, threadId: string, user: MediaExchangeUser, artifacts: ChatMessage[]): void {
+  if (!saveMessage(threadId, user))
+    throw new Error('无法保存此对话的生成结果。')
+  if (user.generation) {
+    connection.prepare('INSERT INTO generation_records (message_id, details) VALUES (?, ?)')
+      .run(user.id, JSON.stringify(user.generation))
+  }
+  for (const artifact of artifacts)
+    saveMessage(threadId, artifact)
+}
+
+export function saveMediaExchange(threadId: string, user: MediaExchangeUser, assistant: ChatMessage, ...additionalImages: ChatMessage[]): void {
   const connection = db()
   connection.exec('BEGIN')
   try {
-    if (!saveMessage(threadId, user))
-      throw new Error('无法保存此对话的生成结果。')
-    if (user.generation) {
-      connection.prepare('INSERT INTO generation_records (message_id, details) VALUES (?, ?)')
-        .run(user.id, JSON.stringify(user.generation))
-    }
-    saveMessage(threadId, assistant)
-    for (const image of additionalImages)
-      saveMessage(threadId, image)
+    recordMediaExchange(connection, threadId, user, [assistant, ...additionalImages])
     connection.exec('COMMIT')
+  }
+  catch (error) {
+    connection.exec('ROLLBACK')
+    throw error
+  }
+}
+
+export function publishQueuedMediaExchange(threadId: string, user: MediaExchangeUser, artifacts: ChatMessage[], assertLease: () => void): boolean {
+  const connection = db()
+  connection.exec('BEGIN IMMEDIATE')
+  try {
+    assertLease()
+    const published = hasPublishedMediaExchange(threadId, user.id)
+    if (!published)
+      recordMediaExchange(connection, threadId, user, artifacts)
+    assertLease()
+    connection.exec('COMMIT')
+    return !published
   }
   catch (error) {
     connection.exec('ROLLBACK')
@@ -472,6 +509,14 @@ export function saveAutomaticTitle(threadId: string, title: string): boolean {
     WHERE EXISTS (SELECT 1 FROM messages WHERE thread_id = ?)
     ON CONFLICT(thread_id) DO NOTHING
   `).run(threadId, title, threadId).changes === 1
+}
+
+export function saveInitialGenerationTitle(threadId: string, prompt: string): void {
+  db().prepare(`
+    INSERT OR IGNORE INTO thread_titles (thread_id, title) SELECT ?, ?
+    WHERE NOT EXISTS (SELECT 1 FROM messages WHERE thread_id = ?)
+      AND NOT EXISTS (SELECT 1 FROM deleted_threads WHERE thread_id = ?)
+  `).run(threadId, threadTitle(undefined, prompt), threadId, threadId)
 }
 
 export function renameThread(threadId: string, title: string): boolean {

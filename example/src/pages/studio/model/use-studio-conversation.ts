@@ -7,6 +7,7 @@ import type { CreationMode } from './creation-mode'
 import type { ArtifactPreview } from './generation-presentation'
 import type { StudioState } from './studio-state'
 import type { ConversationHistory, GenerationDetails, StudioCatalogs } from '@/shared/api'
+import type { GenerationJob } from '@/shared/api/generation-job'
 import type { ImageSettings, VideoMode, VideoModelId, VideoSettings } from '@/shared/model'
 import { useCopilotKit } from '@copilotkit/react-core/v2'
 import { useAgent } from '@copilotkit/react-core/v2/headless'
@@ -21,8 +22,8 @@ import { findCatalogModel, modelSelectionKey } from '@/shared/api/catalogs'
 import { normalizeImageSettings, normalizeVideoSettings, selectVideoMode, videoCapabilities, videoModeOptions, videoSubmitRestriction } from '@/shared/model'
 import { requestAutomaticTitle } from '../api/automatic-title'
 import { HistoryError, historyRequest } from '../api/history'
-import { requestMedia } from '../api/media'
-import { appendComposerInput, clearComposerDocument, composerInputLimit, deleteComposerDrafts, deleteComposerInputs, draftDocument, readComposerDraft, readComposerInputs, writeComposerDraft } from '../lib/composer-drafts'
+import { mediaJobPending, requestMedia, requestMediaJob, waitForMediaJob } from '../api/media'
+import { appendComposerInput, clearComposerDocument, composerInputLimit, deleteComposerDrafts, deleteComposerInputs, draftDocument, forgetGenerationDraft, readComposerDraft, readComposerInputs, rememberGenerationDraft, settleGenerationDraft, writeComposerDraft } from '../lib/composer-drafts'
 import { agentPrompt, generationDocument, generationPrompt, InlineDocument, InlineReference, inlineReferences, inlineSourceVideos, InlineVideo, PendingAttachment, promptText, referenceNode, sourceVideoNode } from '../lib/inline-reference'
 import { uploadReferences } from '../lib/upload-references'
 import { modeKeys } from './creation-mode'
@@ -93,6 +94,9 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
   const [restoredDraftKey, setRestoredDraftKey] = useState<string>()
   const manualTitles = useRef(new Set<string>())
   const runs = useRef(new Map<string, ConversationRun>())
+  const mediaPolls = useRef(new Map<string, AbortController>())
+  const mediaLifecycle = useRef<AbortController>(null)
+  const [restoredMediaThread, setRestoredMediaThread] = useState<string>()
   const [conversationRuns, setConversationRuns] = useState<ReadonlyMap<string, ConversationRun>>(() => new Map())
   const activeRun = conversationRuns.get(threadId)
   const historyKey = `${threadId}:${activeRun?.revision ?? 0}`
@@ -117,7 +121,8 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
   const [savedMode, setSavedMode] = useState<CreationMode | null>(null)
   const mode = savedMode ?? draftMode
   const draftKey = `${threadId}:${mode}`
-  const restored = historyRestored && restoredDraftKey === draftKey
+  const mediaRestored = restoredMediaThread === threadId
+  const restored = historyRestored && mediaRestored && restoredDraftKey === draftKey
   const modelCatalog = catalogs[mode]
   const agentModel = findCatalogModel(catalogs.agent?.models ?? [], selectedModels.agent ?? catalogs.agent?.defaultId)
   const imageModel = findCatalogModel(catalogs.image.models, selectedModels.image ?? catalogs.image.defaultId)
@@ -322,7 +327,7 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
 
   const restoreCurrentDraft = useEffectEvent(restoreDraft)
   useEffect(() => {
-    if (!historyRestored || !editor || activeDraft.current?.key === draftKey)
+    if (!historyRestored || !mediaRestored || !editor || activeDraft.current?.key === draftKey)
       return
     let current = true
     void restoreCurrentDraft(threadId, mode, () => current)
@@ -333,6 +338,7 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
     draftKey,
     editor,
     historyRestored,
+    mediaRestored,
     mode,
     threadId,
   ])
@@ -495,6 +501,110 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
     setConversationRuns(new Map(runs.current))
   }
 
+  useEffect(() => {
+    const polls = mediaPolls.current
+    const lifecycle = new AbortController()
+    mediaLifecycle.current = lifecycle
+    return () => {
+      lifecycle.abort()
+      for (const controller of polls.values())
+        controller.abort()
+      polls.clear()
+    }
+  }, [])
+
+  async function finishMediaJob(id: string, job: GenerationJob, signal: AbortSignal): Promise<void> {
+    const run = runs.current.get(id)
+    if (run?.mediaJobId === job.id && !run.pending)
+      return
+    const completed = job.status === 'completed'
+    const cleared = await settleGenerationDraft(id, job.id, completed).catch(() => undefined)
+    if (signal.aborted || runs.current.get(id) !== run)
+      return
+    if (cleared && editor && !editor.isDestroyed && activeDraft.current?.key === cleared.key
+      && JSON.stringify(draftDocument(editor.getJSON())) === JSON.stringify(cleared.document)) {
+      editor.commands.clearContent()
+    }
+    updateRun(id, {
+      mode: job.generation.input.mode,
+      generation: completed ? undefined : job.generation,
+      mediaJobId: job.id,
+      mediaJobStatus: job.status,
+      pending: false,
+      revision: (run?.revision ?? 0) + 1,
+      error: completed
+        ? undefined
+        : job.error ?? (job.status === 'unknown'
+          ? '无法确认供应商是否已受理任务，请先检查供应商记录。'
+          : '生成失败，请重试。'),
+    })
+  }
+
+  function watchMediaJob(id: string, jobId: string, generation: GenerationDetails, status: GenerationJob['status'] = 'queued'): void {
+    if (mediaPolls.current.has(id))
+      return
+    const controller = new AbortController()
+    mediaPolls.current.set(id, controller)
+    updateRun(id, {
+      mode: generation.input.mode,
+      generation,
+      mediaJobId: jobId,
+      mediaJobStatus: status,
+      pending: true,
+      revision: runs.current.get(id)?.revision ?? 0,
+    })
+    void waitForMediaJob(id, jobId, controller.signal, (job) => {
+      const run = runs.current.get(id)
+      if (run?.mediaJobId === job.id && run.mediaJobStatus !== job.status)
+        updateRun(id, { ...run, mediaJobStatus: job.status, generation: job.generation })
+    }).then(async (job) => {
+      if (controller.signal.aborted)
+        return
+      await finishMediaJob(id, job ?? {
+        id: jobId,
+        generation,
+        status: 'unknown',
+        error: '无法找到之前提交的生成任务。',
+      }, controller.signal)
+    }).catch(() => {}).finally(() => {
+      if (mediaPolls.current.get(id) === controller)
+        mediaPolls.current.delete(id)
+    })
+  }
+
+  const restoreMediaJobs = useEffectEvent(async (id: string, signal: AbortSignal) => {
+    try {
+      const job = await requestMediaJob(id, signal)
+      if (signal.aborted || !job || mediaPolls.current.has(id) || runs.current.get(id)?.pending)
+        return
+      if (draftThreads.current.has(id)) {
+        rememberThread(id, job.generation.input.prompt)
+        publishThread(id)
+      }
+      if (mediaJobPending(job.status)) {
+        watchMediaJob(id, job.id, job.generation, job.status)
+      }
+      else {
+        await finishMediaJob(id, job, signal)
+      }
+    }
+    catch {
+      if (!signal.aborted)
+        setError('暂时无法读取生成任务状态。')
+    }
+    finally {
+      if (!signal.aborted)
+        setRestoredMediaThread(id)
+    }
+  })
+  useEffect(() => {
+    if (!editor)
+      return
+    const controller = new AbortController()
+    void restoreMediaJobs(threadId, controller.signal)
+    return () => controller.abort()
+  }, [editor, threadId])
+
   function clearSubmittedDraft(submitted: JSONContent | undefined): void {
     if (!submitted)
       return
@@ -603,6 +713,7 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
       return
     const submittedDraft = editor?.getJSON()
     const { mode, prompt } = generation.input
+    const signal = mediaLifecycle.current?.signal
     const revision = runs.current.get(threadId)?.revision ?? 0
     updateRun(threadId, {
       mode,
@@ -610,27 +721,37 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
       revision,
       generation,
     })
-    rememberThread(threadId, prompt)
     setError('')
-    let error: string | undefined
     try {
-      await requestMedia(threadId, generation.input)
+      const jobId = await requestMedia(threadId, generation.input)
+      if (clearDraft && submittedDraft)
+        await rememberGenerationDraft(threadId, jobId, draftKey, submittedDraft).catch(() => {})
+      if (signal?.aborted)
+        return
+      rememberThread(threadId, prompt)
       publishThread(threadId)
-      if (clearDraft)
-        clearSubmittedDraft(submittedDraft)
+      watchMediaJob(threadId, jobId, generation)
     }
     catch (cause) {
-      error = cause instanceof Error
-        ? cause.message
-        : '生成失败，请重试。'
-    }
-    finally {
+      if (signal?.aborted)
+        return
+      const job = signal && await requestMediaJob(threadId, signal).catch(() => null)
+      if (signal?.aborted)
+        return
+      if (job && mediaJobPending(job.status)) {
+        rememberThread(threadId, job.generation.input.prompt)
+        publishThread(threadId)
+        watchMediaJob(threadId, job.id, job.generation, job.status)
+        return
+      }
       updateRun(threadId, {
         mode,
         pending: false,
-        revision: revision + 1,
-        error,
-        generation: error ? generation : undefined,
+        revision,
+        error: cause instanceof Error
+          ? cause.message
+          : '生成失败，请重试。',
+        generation,
       })
     }
   }
@@ -859,6 +980,7 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
     inputHistory.current = null
     browsingInputs.current = null
     setRestoredDraftKey(undefined)
+    setRestoredMediaThread(undefined)
     activeThread.current = id
     setSavedMode(null)
     setDraftMode(navigation === 'pop'
@@ -904,6 +1026,7 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
     draftThreads.current.delete(id)
     void deleteComposerDrafts(modeKeys.map(mode => `${id}:${mode}`)).catch(() => {})
     void deleteComposerInputs(id).catch(() => {})
+    void forgetGenerationDraft(id).catch(() => {})
     manualTitles.current.delete(id)
     runs.current.delete(id)
     setConversationRuns(new Map(runs.current))

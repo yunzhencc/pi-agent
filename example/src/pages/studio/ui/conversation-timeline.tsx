@@ -81,10 +81,13 @@ export function ConversationTimeline({
             details={visibleGeneration}
             artifacts={[]}
             pending={activeRun?.pending}
+            queued={activeRun?.mediaJobStatus === 'queued'}
             error={activeRun?.error}
             disabled={disabled}
             onEdit={() => void editGeneration(visibleGeneration)}
-            onRetry={() => void retryGeneration(visibleGeneration)}
+            onRetry={activeRun?.mediaJobStatus === 'unknown'
+              ? undefined
+              : () => void retryGeneration(visibleGeneration)}
           />
         )}
         {awaitingReply && (
