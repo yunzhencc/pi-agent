@@ -650,9 +650,16 @@ export function useStudioConversation(catalogs: StudioCatalogs): StudioState {
           messages: messages.filter(message => !previousIds.has(message.id)),
         }),
         onCustomEvent: ({ event }) => {
+          const { status, query } = event.value ?? {}
+          if (event.name === 'read_web_page' && (status === 'started' || status === 'finished')) {
+            updateRun(threadId, {
+              ...(runs.current.get(threadId) ?? run),
+              readingWebPage: status === 'started',
+            })
+            return
+          }
           if (event.name !== 'web_search')
             return
-          const { status, query } = event.value ?? {}
           if (status !== 'finished' && (status !== 'started' || typeof query !== 'string'))
             return
           updateRun(threadId, {

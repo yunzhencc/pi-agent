@@ -12,11 +12,13 @@ import { modelProviderConfigRequest } from '../src/server/model-provider-config'
 import { modelSettingsRequest } from '../src/server/model-settings'
 import { createQiniuAgent, getTextModelSettingsCatalog, qiniuChatModels } from '../src/server/qiniu-chat'
 
-const { getWebSearch, streamSimple } = vi.hoisted(() => ({
+const { getWebSearch, readWebPage, streamSimple } = vi.hoisted(() => ({
   getWebSearch: vi.fn(),
+  readWebPage: vi.fn(),
   streamSimple: vi.fn(),
 }))
 vi.mock('../src/server/web-search', () => ({ getWebSearch }))
+vi.mock('../src/server/web-page-reader', () => ({ readWebPage }))
 vi.mock('@earendil-works/pi-ai/api/openai-completions', async importOriginal => ({
   ...await importOriginal<typeof import('@earendil-works/pi-ai/api/openai-completions')>(),
   fetchDeferred: undefined,
@@ -313,5 +315,97 @@ it.each([
     streamSimple.mockReset()
     vi.unstubAllEnvs()
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it.each(['complete', 'partial', 'failed'] as const)('reads only the current user link and surfaces %s page reads without search credentials', async (outcome) => {
+  const directory = mkdtempSync(join(tmpdir(), 'page-agent-'))
+  vi.stubEnv('CHAT_DB_PATH', join(directory, 'chat.sqlite'))
+  try {
+    vi.resetModules()
+    const { claimSessionMode, saveMessage } = await import('../src/server/history')
+    const { createQiniuAgent, qiniuChatModels } = await import('../src/server/qiniu-chat')
+    const model = qiniuChatModels.find(item => item.api === 'openai-completions')!
+    const url = 'https://example.org/article'
+    const other = 'https://example.net/unrelated'
+    assert.ok(claimSessionMode('thread', 'agent'))
+    assert.ok(saveMessage('thread', { id: 'prior', role: 'assistant', content: other }))
+    assert.ok(saveMessage('thread', { id: 'prompt', role: 'user', content: `请总结[这篇文章](${url})。` }))
+    getWebSearch.mockReturnValue(undefined)
+    if (outcome === 'failed')
+      readWebPage.mockRejectedValue(new Error('private upstream details'))
+    else
+      readWebPage.mockResolvedValue({ url, content: '提取到的网页正文', complete: outcome === 'complete' })
+
+    streamSimple.mockImplementationOnce(async function* (_model, context: TranscriptContext) {
+      const system = context.messages[0]
+      assert.equal(system?.role, 'system')
+      assert.deepEqual(system.toolsAdded?.map(tool => tool.name), ['read_web_page'])
+      yield {
+        type: 'done',
+        message: {
+          role: 'assistant',
+          stopReason: 'toolUse',
+          content: [other, url].map((value, index) => ({
+            type: 'toolCall',
+            id: `read-${index}`,
+            name: 'read_web_page',
+            arguments: { url: value },
+          })),
+        },
+      }
+    }).mockImplementationOnce(async function* (_model, context: TranscriptContext) {
+      const results = context.messages.filter(message => message.role === 'toolResult')
+      assert.equal(results.length, 2)
+      assert.equal(results[0]?.isError, true)
+      assert.equal(results[1]?.isError, outcome === 'failed')
+      if (outcome !== 'failed')
+        assert.match(JSON.stringify(results[1]?.content), /提取到的网页正文/)
+      assert.doesNotMatch(JSON.stringify(results[1]?.content), /private upstream/)
+      yield { type: 'text_delta', delta: '答复' }
+      yield {
+        type: 'done',
+        message: { role: 'assistant', content: [], stopReason: 'stop' },
+      }
+    })
+
+    const events = await firstValueFrom(createQiniuAgent('test-key', model.id).run({
+      threadId: 'thread',
+      runId: 'page-run',
+      state: {},
+      messages: [],
+      tools: [],
+      context: [],
+      forwardedProps: {},
+    }).pipe(toArray()))
+    assert.equal(readWebPage.mock.calls.length, 1, JSON.stringify(events))
+    assert.equal(readWebPage.mock.calls[0]?.[0], url)
+    assert.deepEqual(events.filter(event => event.type === EventType.CUSTOM).map(event => [event.name, event.value]), [
+      [
+        'read_web_page',
+        { status: 'started' },
+      ],
+      [
+        'read_web_page',
+        { status: 'finished' },
+      ],
+    ])
+    const answer = events.filter(event => event.type === EventType.TEXT_MESSAGE_CONTENT).map(event => event.delta).join('')
+    if (outcome === 'failed') {
+      assert.match(answer, /未能读取正文/)
+      assert.doesNotMatch(answer, /example\.org/)
+    }
+    else {
+      assert.match(answer, /\[原文\]\(<https:\/\/example\.org\/article>\)/)
+      assert.equal(answer.includes('仅提取到部分正文'), outcome === 'partial')
+    }
+    assert.equal(events.at(-1)?.type, EventType.RUN_FINISHED)
+  }
+  finally {
+    getWebSearch.mockReset()
+    readWebPage.mockReset()
+    streamSimple.mockReset()
+    vi.unstubAllEnvs()
+    rmSync(directory, { recursive: true, force: true })
   }
 })

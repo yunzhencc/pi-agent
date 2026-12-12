@@ -95,9 +95,11 @@ export function ConversationTimeline({
           >
             <span aria-hidden="true" className="size-3.5 shrink-0 animate-spin rounded-full border border-[#a7a8ac] border-r-transparent motion-reduce:animate-none" />
             <span className="cpk-shimmer min-w-0 break-words">
-              {activeRun.searchQuery
-                ? `正在搜索「${activeRun.searchQuery}」`
-                : '思考中…'}
+              {activeRun.readingWebPage
+                ? '正在读取网页…'
+                : activeRun.searchQuery
+                  ? `正在搜索「${activeRun.searchQuery}」`
+                  : '思考中…'}
             </span>
           </div>
         )}

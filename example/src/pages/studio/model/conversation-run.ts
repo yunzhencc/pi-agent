@@ -7,6 +7,7 @@ export interface ConversationRun {
   messages?: (AbstractAgent['messages'][number] & Pick<ChatMessage, 'documentAttachments' | 'documentPositions' | 'references' | 'referencePositions'>)[]
   generation?: GenerationDetails
   searchQuery?: string
+  readingWebPage?: boolean
   pending: boolean
   revision: number
   error?: string

@@ -26,6 +26,10 @@ Agent 模式配置 `QINIU_API_KEY` 后可选择「Gemini 3.1 Flash Image（视�
 
 Agent 模式也可以通过「＋」添加 PDF、Word（DOC/DOCX）、Excel（XLS/XLSX）、PowerPoint（PPT/PPTX）、TXT、Markdown（MD/MARKDOWN）和 RTF。文档以带文件名的标签插入光标处，可拖动调整位置。服务端读取纯文本，或通过 AnyDoc 在本地转换文档，无需安装 LibreOffice。每条消息最多附 8 份文档，单个文件最大 20 MiB。配置七牛云密钥后，短文档随消息提供给模型，长文档由支持工具调用的模型通过 `read_document` 分段读取。扫描 PDF 暂需先转成带文本层的 PDF。解析结果保存在对应会话，删除会话时一同清除。
 
+### Agent 网页读取
+
+在 Agent 消息里贴上公开 HTTP(S) 网页链接，并请 Agent 阅读或总结。它会提取正文，长文会分段读取，并在回复中附上原文链接。页面拦截、正文提取失败或达到读取上限时，回复会说明。网页读取无需配置搜索供应商。
+
 ### Agent 网页搜索
 
 将 `WEB_SEARCH_PROVIDER` 设为 `deepseek`，并通过服务端环境变量或本地 `.env` 提供独立的 `SEARCH_DEEPSEEK_API_KEY`。开发服务加载这些设置后，Agent 可通过 `pi-web-access-mcp` 搜索公开网页。可以直接要求 Agent 查资料，回答会附上可点击的结果来源。
