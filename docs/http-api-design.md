@@ -7,27 +7,27 @@
 成功响应使用 `code: 0`，`reason` 可省略。
 
 ```ts
-type ApiResponse<T = unknown> = {
-  code: 0;
-  msg: string;
-  data?: T;
-  reason?: string;
+interface ApiResponse<T = unknown> {
+  code: 0
+  msg: string
+  data?: T
+  reason?: string
 }
 ```
 
 错误响应使用非零业务码，必须提供稳定、机器可读的 `reason`。`TCode` 由接口定义为有限的非零错误码联合类型。
 
 ```ts
-type ApiErrorResponse<
+interface ApiErrorResponse<
   TCode extends number,
   TData = unknown,
   TDetails extends Record<string, unknown> = Record<string, unknown>,
-> = {
-  code: 0 extends TCode ? never : TCode;
-  msg: string;
-  data?: TData | null;
-  reason: string;
-  details?: TDetails;
+> {
+  code: 0 extends TCode ? never : TCode
+  msg: string
+  data?: TData | null
+  reason: string
+  details?: TDetails
 }
 ```
 

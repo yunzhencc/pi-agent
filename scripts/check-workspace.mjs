@@ -1,11 +1,13 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const workspaceConfig = readFileSync('pnpm-workspace.yaml', 'utf8')
-const packageDirectories = [...workspaceConfig.matchAll(/^  - ([^\n]+)$/gm)]
+const packageDirectories = [
+  ...workspaceConfig.matchAll(/^ {2}- ([^\n]+)$/gm),
+]
   .map(([, pattern]) => pattern)
   .filter(pattern => pattern.endsWith('/*'))
-  .flatMap(pattern => {
+  .flatMap((pattern) => {
     const parent = pattern.slice(0, -2)
     return readdirSync(parent, { withFileTypes: true })
       .filter(entry => entry.isDirectory() && existsSync(join(parent, entry.name, 'package.json')))
@@ -19,14 +21,22 @@ for (const directory of packageDirectories) {
   const manifest = JSON.parse(readFileSync(packageJsonPath, 'utf8'))
   if (!manifest.name)
     throw new Error(`${packageJsonPath} is missing a package name`)
-  if (names.has(manifest.name))
-    throw new Error(`${manifest.name} is declared in both ${names.get(manifest.name)} and ${directory}`)
+  if (names.has(manifest.name)) {
+    throw new Error(
+      `${manifest.name} is declared in both ${names.get(manifest.name)} and ${directory}`,
+    )
+  }
   names.set(manifest.name, directory)
   packages.push({ directory, manifest })
 }
 
 for (const { directory, manifest } of packages) {
-  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+  for (const field of [
+    'dependencies',
+    'devDependencies',
+    'optionalDependencies',
+    'peerDependencies',
+  ]) {
     for (const [name, version] of Object.entries(manifest[field] ?? {})) {
       if (names.has(name) && !version.startsWith('workspace:'))
         throw new Error(`${directory} must reference ${name} through workspace:, found ${version}`)
