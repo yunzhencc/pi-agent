@@ -6,10 +6,9 @@ export default antfu({
   antislop: true,
   ignores: [
     '**/dist/**',
-    'example/public/canvas-bench/*.{css,html}',
-    'example/src/**/*.css',
-    'example/src/routeTree.gen.ts',
-
+    'apps/agent-media-studio/public/canvas-bench/*.{css,html}',
+    'apps/agent-media-studio/src/**/*.css',
+    'apps/agent-media-studio/src/routeTree.gen.ts',
     '**/.eslintcache',
   ],
 })

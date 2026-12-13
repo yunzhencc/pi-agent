@@ -38,7 +38,7 @@ trustPolicy: no-downgrade
 shellEmulator: true
 
 packages:
-  - example
+  - apps/*
   - packages/*
 
 overrides:

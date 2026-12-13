@@ -119,7 +119,7 @@ const result = await client.generateImages({
 
 ## 对话创作示例
 
-[Pi 创作台](./example/README.md) 提供单页对话、流式回复和 SQLite 会话恢复，可用本地演示 Agent 启动。
+[Pi 创作台](./apps/agent-media-studio/README.md) 提供单页对话、流式回复和 SQLite 会话恢复，可用本地演示 Agent 启动。
 
 ## 开发
 

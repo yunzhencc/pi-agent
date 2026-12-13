@@ -9,7 +9,7 @@ export default defineConfig({
           include: ['test/**/*.test.ts'],
         },
       },
-      './example/vitest.config.ts',
+      './apps/agent-media-studio/vitest.config.ts',
       './packages/pi-durable-postgres/vitest.config.ts',
     ],
   },
