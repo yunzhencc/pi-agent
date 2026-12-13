@@ -40,9 +40,6 @@
     "prepack": "pnpm run build"
   },
   "knip": {
-    "entry": [
-      "src/models.generated.ts"
-    ],
     "project": [
       "src/**/*.ts",
       "catalog/**/*.ts",
@@ -53,12 +50,9 @@
     "@earendil-works/pi-ai": "~1.8.0"
   },
   "devDependencies": {
-    "@antfu/eslint-config": "^10.0.0",
     "@earendil-works/pi-ai": "1.10.0",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
-    "eslint-plugin-slop": "^0.1.3",
-    "eslint-plugin-sonarjs": "^4.2.3",
     "knip": "^6.55.0",
     "publint": "^0.3.25",
     "tsdown": "^0.23.10",
