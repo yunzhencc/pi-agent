@@ -2,8 +2,8 @@ import type { JSX } from 'react'
 import { ActionIcon, Button, Drawer, Group, Modal, PasswordInput, Select, Skeleton, Stack, TextInput, Tooltip } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { useEffect, useState } from 'react'
-import { ConsoleLayout } from './console-layout'
 import alibabaCloudLogo from './alibabacloud-color.svg'
+import { ConsoleLayout } from './console-layout'
 import qiniuLogo from './qiniu-color.svg'
 import tencentCloudLogo from './tencentcloud-color.svg'
 import volcengineLogo from './volcengine-color.svg'
@@ -148,14 +148,29 @@ export function StorageConsole(): JSX.Element {
   const editing = items.find(item => item.provider === draft?.provider)
   const form = useForm<StorageFormValues>({
     mode: 'uncontrolled',
-    initialValues: { name: '', bucket: '', region: '', endpoint: '', accessKeyId: '', secretAccessKey: '' },
+    initialValues: {
+      name: '',
+      bucket: '',
+      region: '',
+      endpoint: '',
+      accessKeyId: '',
+      secretAccessKey: '',
+    },
     validate: {
-      name: value => value.trim() ? null : '请输入配置名称',
-      bucket: value => value.trim() ? null : '请输入存储桶名称',
-      region: value => /^[a-z0-9-]{1,48}$/.test(value.trim()) ? null : '请输入有效的地域，例如 cn-beijing',
+      name: value => value.trim()
+        ? null
+        : '请输入配置名称',
+      bucket: value => value.trim()
+        ? null
+        : '请输入存储桶名称',
+      region: value => /^[a-z0-9-]{1,48}$/.test(value.trim())
+        ? null
+        : '请输入有效的地域，例如 cn-beijing',
       endpoint: (value) => {
         const url = URL.parse(value.trim())
-        return url?.protocol === 'https:' ? null : '请输入有效的 HTTPS 服务地址'
+        return url?.protocol === 'https:'
+          ? null
+          : '请输入有效的 HTTPS 服务地址'
       },
       accessKeyId: (value, values) => !value.trim() && (!editing?.hasCredentials || values.secretAccessKey.trim())
         ? '请输入访问密钥 ID'
@@ -291,24 +306,32 @@ export function StorageConsole(): JSX.Element {
           </div>
         )}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-          {!loading && <button
-            type="button"
-            aria-haspopup="dialog"
-            title={available.length ? undefined : '所有厂商均已接入'}
-            disabled={busy || !available.length}
-            onClick={() => {
-              setProviderChoice(null)
-              setChoosing(true)
-            }}
-            className="grid aspect-video w-full cursor-pointer place-content-center justify-items-center gap-1 rounded-xl border border-dashed border-white/20 bg-[#232323] text-sm text-[#e9e9eb] hover:bg-[#2d2d2d] disabled:cursor-default disabled:opacity-50"
-          >
-            <span className="text-[26px] leading-none text-[#a7a7aa]" aria-hidden="true">+</span>
-            创建配置
-          </button>}
+          {!loading && (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              title={available.length ? undefined : '所有厂商均已接入'}
+              disabled={busy || !available.length}
+              onClick={() => {
+                setProviderChoice(null)
+                setChoosing(true)
+              }}
+              className="grid aspect-video w-full cursor-pointer place-content-center justify-items-center gap-1 rounded-xl border border-dashed border-white/20 bg-[#232323] text-sm text-[#e9e9eb] hover:bg-[#2d2d2d] disabled:cursor-default disabled:opacity-50"
+            >
+              <span className="text-[26px] leading-none text-[#a7a7aa]" aria-hidden="true">+</span>
+              创建配置
+            </button>
+          )}
           {loading && (
             <>
               <span role="status" className="sr-only">正在读取配置…</span>
-              {['grid', 'grid', 'hidden md:grid', 'hidden xl:grid', 'hidden 2xl:grid'].map((display, index) => (
+              {[
+                'grid',
+                'grid',
+                'hidden md:grid',
+                'hidden xl:grid',
+                'hidden 2xl:grid',
+              ].map((display, index) => (
                 <div key={index} aria-hidden="true" className={`${display} aspect-video min-w-0 place-content-center justify-items-center gap-1.5 rounded-xl border border-white/6 bg-[#232323] px-2`}>
                   <div className="flex items-center gap-2">
                     <Skeleton width={24} height={24} radius="sm" />

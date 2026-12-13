@@ -517,7 +517,7 @@ export const InlineReference = Node.create({
       {
         'class': `inline-image-reference editable-attachment ${mediaChipClass} data-[preview-open=true]:border-[#0da7d5]${filename ? ' max-w-[min(calc(100%_-_4px),240px)]' : ''}`,
         'data-reference-file': file,
-        ...(filename && { 'data-reference-filename': filename, title: filename }),
+        ...(filename && { 'data-reference-filename': filename, 'title': filename }),
         'contenteditable': 'false',
         'aria-label': label,
       },
@@ -530,7 +530,11 @@ export const InlineReference = Node.create({
           draggable: 'false',
         },
       ],
-      ['span', { class: 'min-w-0 truncate' }, label],
+      [
+        'span',
+        { class: 'min-w-0 truncate' },
+        label,
+      ],
     ]
   },
   addProseMirrorPlugins() {

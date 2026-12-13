@@ -7,7 +7,7 @@ export function thumbnailName(filename: string, size: ImageThumbnailSize): strin
 }
 
 export function selectThumbnailSize(requested: number): ImageThumbnailSize {
-  if (!(requested > 0))
-    return 512
-  return imageThumbnailSizes.find(size => size >= requested) ?? 2048
+  if (requested > 0)
+    return imageThumbnailSizes.find(size => size >= requested) ?? 2048
+  return 512
 }

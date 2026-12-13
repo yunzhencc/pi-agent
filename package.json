@@ -43,7 +43,8 @@
     "ignoreWorkspaces": ["example"],
     "workspaces": {
       ".": {
-        "entry": ["src/models.generated.ts"]
+        "entry": ["src/models.generated.ts"],
+        "ignore": ["example/test/media-storage-fixture.ts"]
       }
     }
   },

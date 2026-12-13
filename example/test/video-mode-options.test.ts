@@ -10,8 +10,19 @@ function enabledModes(images: number, videos: number) {
 
 it('matches the Flash menu as media are added and enforces per-type caps', () => {
   assert.deepEqual(enabledModes(0, 0), ['text'])
-  assert.deepEqual(enabledModes(1, 0), ['reference', 'image', 'start-end', 'image-reference', 'extend'])
-  assert.deepEqual(enabledModes(2, 0), ['reference', 'start-end', 'image-reference', 'extend'])
+  assert.deepEqual(enabledModes(1, 0), [
+    'reference',
+    'image',
+    'start-end',
+    'image-reference',
+    'extend',
+  ])
+  assert.deepEqual(enabledModes(2, 0), [
+    'reference',
+    'start-end',
+    'image-reference',
+    'extend',
+  ])
   assert.deepEqual(enabledModes(10, 5), ['reference', 'image-reference', 'extend'])
   assert.deepEqual(enabledModes(11, 0), [])
   assert.equal(selectVideoMode(flash, 0, 1), 'edit')

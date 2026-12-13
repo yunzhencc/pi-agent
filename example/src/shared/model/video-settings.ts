@@ -16,64 +16,98 @@ export const videoModeLabels = {
 
 export type VideoMode = keyof typeof videoModeLabels
 
-export function videoModeOptions(model: VideoModelId, images: number, videoCount: number): { mode: VideoMode, reason?: string, warning?: string }[] {
-  const { modes, maxImageReferences, maxVideoReferences } = videoCapabilities(model)
+interface VideoModeOption {
+  mode: VideoMode
+  reason?: string
+  warning?: string
+}
+
+const ignoresVideo = new Set<VideoMode>(['image', 'start-end', 'image-reference'])
+
+function seedanceModeOptions({ modes, maxImageReferences, maxVideoReferences }: VideoCapabilities, images: number, videoCount: number): VideoModeOption[] {
   const hasVideo = videoCount > 0
-  if (model === seedance25FlashModel) {
-    const limit = images > maxImageReferences ? `最多添加 ${maxImageReferences} 张参考图`
-      : videoCount > maxVideoReferences ? `最多添加 ${maxVideoReferences} 段参考视频` : undefined
-    const reasons: Record<VideoMode, string | undefined> = {
-      'text': images || hasVideo ? '已连接媒体输入，无法使用纯文生视频' : undefined,
-      'reference': images || hasVideo ? undefined : '需要连接图片或视频（最多 10 张图、5 段视频）',
-      'image': images === 1 ? undefined : '需要连接 1 张图片',
-      'start-end': images >= 1 && images <= 2 ? undefined : '需要连接 1～2 张图片',
-      'image-reference': images ? undefined : '需要连接 1～10 张图片',
-      'edit': videoCount === 1 ? undefined : '需要连接 1 段视频',
-      'extend': images || hasVideo ? undefined : '需要连接图片或视频',
+  const hasMedia = Boolean(images) || hasVideo
+  const limit = images > maxImageReferences
+    ? `最多添加 ${maxImageReferences} 张参考图`
+    : videoCount > maxVideoReferences
+      ? `最多添加 ${maxVideoReferences} 段参考视频`
+      : undefined
+  const reasons: Record<VideoMode, string | undefined> = {
+    'text': hasMedia
+      ? '已连接媒体输入，无法使用纯文生视频'
+      : undefined,
+    'reference': hasMedia
+      ? undefined
+      : '需要连接图片或视频（最多 10 张图、5 段视频）',
+    'image': images === 1
+      ? undefined
+      : '需要连接 1 张图片',
+    'start-end': images >= 1 && images <= 2
+      ? undefined
+      : '需要连接 1～2 张图片',
+    'image-reference': images ? undefined : '需要连接 1～10 张图片',
+    'edit': videoCount === 1
+      ? undefined
+      : '需要连接 1 段视频',
+    'extend': hasMedia
+      ? undefined
+      : '需要连接图片或视频',
+  }
+  return modes.map((mode) => {
+    const reason = limit ?? reasons[mode]
+    return {
+      mode,
+      reason,
+      warning: !reason && hasVideo && ignoresVideo.has(mode)
+        ? '此模式会忽略已连接的视频'
+        : undefined,
     }
-    return modes.map((mode) => {
-      const reason = limit ?? reasons[mode]
-      return {
-        mode,
-        reason,
-        warning: !reason && hasVideo && (mode === 'image' || mode === 'start-end' || mode === 'image-reference')
-          ? '此模式会忽略已连接的视频'
-          : undefined,
-      }
-    })
-  }
+  })
+}
+
+export function videoModeOptions(model: VideoModelId, images: number, videoCount: number): VideoModeOption[] {
+  const capabilities = videoCapabilities(model)
+  if (model === seedance25FlashModel)
+    return seedanceModeOptions(capabilities, images, videoCount)
+
+  const { modes, maxVideoReferences } = capabilities
+  const hasVideo = videoCount > 0
   const supportsVideoReference = maxVideoReferences > 0
-  const reasons: Partial<Record<VideoMode, string>> = {
-    ...(images || hasVideo
-      ? { text: '请先移除已连接的素材' }
-      : {}),
-    ...(!(images || (hasVideo && supportsVideoReference)) || (hasVideo && !supportsVideoReference)
-      ? {
-          reference: supportsVideoReference ? '需要至少一张参考图或一段参考视频' : '需要至少一张图片，且不能有源视频',
-        }
-      : {}),
-    ...(images !== 1 || hasVideo
-      ? { image: '需要一张首帧图片，且不能有源视频' }
-      : {}),
-    ...(images < 1 || images > 2 || hasVideo
-      ? { 'start-end': '需要一张首帧图，可附加一张尾帧图，且不能有源视频' }
-      : {}),
-    ...(!images || hasVideo
-      ? { 'image-reference': '需要至少一张参考图，且不能有视频' }
-      : {}),
-    ...(videoCount !== 1
-      ? { edit: '需要且仅接受一段源视频，可附加参考图' }
-      : {}),
-    ...(!hasVideo || videoCount > maxVideoReferences
-      ? { extend: `需要 1–${maxVideoReferences} 段参考视频` }
-      : {}),
+  const hasReference = supportsVideoReference
+    ? Boolean(images) || hasVideo
+    : Boolean(images) && !hasVideo
+  const reasons: Partial<Record<VideoMode, string | undefined>> = {
+    'text': images || hasVideo
+      ? '请先移除已连接的素材'
+      : undefined,
+    'reference': referenceModeReason(hasReference, maxVideoReferences, videoCount),
+    'image': images !== 1 || hasVideo
+      ? '需要一张首帧图片，且不能有源视频'
+      : undefined,
+    'start-end': images < 1 || images > 2 || hasVideo
+      ? '需要一张首帧图，可附加一张尾帧图，且不能有源视频'
+      : undefined,
+    'image-reference': !images || hasVideo
+      ? '需要至少一张参考图，且不能有视频'
+      : undefined,
+    'edit': videoCount !== 1
+      ? '需要且仅接受一段源视频，可附加参考图'
+      : undefined,
+    'extend': !hasVideo || videoCount > maxVideoReferences
+      ? `需要 1–${maxVideoReferences} 段参考视频`
+      : undefined,
   }
-  return modes.map(mode => ({
-    mode,
-    reason: mode === 'reference' && maxVideoReferences > 0 && videoCount > maxVideoReferences
-      ? `最多添加 ${maxVideoReferences} 段视频。`
-      : reasons[mode],
-  }))
+  return modes.map(mode => ({ mode, reason: reasons[mode] }))
+}
+
+function referenceModeReason(hasReference: boolean, maxVideoReferences: number, videoCount: number): string | undefined {
+  if (maxVideoReferences > 0 && videoCount > maxVideoReferences)
+    return `最多添加 ${maxVideoReferences} 段视频。`
+  if (!hasReference) {
+    return maxVideoReferences > 0
+      ? '需要至少一张参考图或一段参考视频'
+      : '需要至少一张图片，且不能有源视频'
+  }
 }
 
 export function videoSubmitRestriction(mode: VideoMode, videoCount: number): string | undefined {

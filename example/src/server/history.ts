@@ -98,10 +98,10 @@ function initializeHistory(database: DatabaseSync): void {
     );
     CREATE INDEX IF NOT EXISTS uploaded_documents_by_thread ON uploaded_documents (thread_id);
   `)
-  if (!database.prepare("SELECT 1 FROM pragma_table_info('uploaded_documents') WHERE name = 'has_original'").get())
+  if (!database.prepare('SELECT 1 FROM pragma_table_info(\'uploaded_documents\') WHERE name = \'has_original\'').get())
     database.exec('ALTER TABLE uploaded_documents ADD COLUMN has_original INTEGER NOT NULL DEFAULT 0')
   database.exec('CREATE TABLE IF NOT EXISTS media_object_locations (key TEXT PRIMARY KEY, provider TEXT NOT NULL)')
-  if (!database.prepare("SELECT 1 FROM pragma_table_info('media_object_locations') WHERE name = 'public_url'").get())
+  if (!database.prepare('SELECT 1 FROM pragma_table_info(\'media_object_locations\') WHERE name = \'public_url\'').get())
     database.exec('ALTER TABLE media_object_locations ADD COLUMN public_url TEXT')
   migrateGenerationProviders(database)
 }
@@ -576,9 +576,9 @@ export function deleteThread(threadId: string): 'missing' | 'busy' | ThreadMedia
 
     const files: ThreadMediaFile[] = []
     for (const { kind, filename } of candidates) {
-      if (kind === 'document' && typeof filename === 'string')
-        files.push({ kind, filename })
-      else if ((kind === 'image' || kind === 'video') && typeof filename === 'string' && !hasStoredMedia(kind, filename))
+      if (typeof filename !== 'string')
+        continue
+      if (kind === 'document' || ((kind === 'image' || kind === 'video') && !hasStoredMedia(kind, filename)))
         files.push({ kind, filename })
     }
     connection.exec('COMMIT')

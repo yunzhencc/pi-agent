@@ -78,7 +78,9 @@ it('parses and persists an uploaded PDF, scopes references to its conversation a
   }
   assert.equal(saveMessage('one', message), true)
   assert.deepEqual(readHistory('one'), [message])
-  assert.deepEqual(deleteThread('one'), [{ kind: 'document', filename: id }])
+  assert.deepEqual(deleteThread('one'), [
+    { kind: 'document', filename: id },
+  ])
   assert.equal(readDocument('one', id), undefined)
   assert.equal((await upload('one', pdf(), 'sample.pdf')).status, 410)
 })

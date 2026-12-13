@@ -43,7 +43,9 @@ async function uploadAttachment({ file, kind }: AttachmentUpload, threadId: stri
   }
   return kind === 'video'
     ? sourceVideoNode(result.file, Boolean(result.thumbnail))
-    : referenceNode(result.file, undefined, mode === 'agent' ? file.name : undefined)
+    : referenceNode(result.file, undefined, mode === 'agent'
+        ? file.name
+        : undefined)
 }
 
 function validateAttachmentCounts(editor: Editor, images: number, documents: number, videos: number, videoLimit: number, imageLimit: number): void {
@@ -80,7 +82,9 @@ export async function uploadReferences(editor: Editor, files: File[], threadId: 
     node: editor.schema.nodes[pendingAttachmentName]!.create({
       id: crypto.randomUUID(),
       kind: upload.kind,
-      filename: mode === 'agent' && upload.kind === 'image' ? upload.file.name : null,
+      filename: mode === 'agent' && upload.kind === 'image'
+        ? upload.file.name
+        : null,
     }),
   }))
   function positionOf(id: string): number | undefined {
