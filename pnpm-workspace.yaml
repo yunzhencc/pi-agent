@@ -39,11 +39,20 @@ shellEmulator: true
 
 packages:
   - example
+  - packages/*
 
 overrides:
   '@ai-sdk/provider-utils@3.0.48>undici': 6.29.2
 
 allowBuilds:
+  '@embedded-postgres/darwin-arm64': true
+  '@embedded-postgres/darwin-x64': true
+  '@embedded-postgres/linux-arm': true
+  '@embedded-postgres/linux-arm64': true
+  '@embedded-postgres/linux-ia32': true
+  '@embedded-postgres/linux-ppc64': true
+  '@embedded-postgres/linux-x64': true
+  '@embedded-postgres/windows-x64': true
   '@scarf/scarf': false
   esbuild: true
   fsevents: false

@@ -10,6 +10,7 @@ export default defineConfig({
         },
       },
       './example/vitest.config.ts',
+      './packages/pi-durable-postgres/vitest.config.ts',
     ],
   },
 })

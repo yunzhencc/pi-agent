@@ -5,7 +5,7 @@ export default antfu({
   pnpm: true,
   antislop: true,
   ignores: [
-    'dist/**',
+    '**/dist/**',
     'example/public/canvas-bench/*.{css,html}',
     'example/src/**/*.css',
     'example/src/routeTree.gen.ts',

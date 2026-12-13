@@ -8,7 +8,7 @@ Pi Durable 的 PostgreSQL 存储适配器，支持智能体会话、任务和文
 
 ## 使用方式
 
-需要 Node.js 22.19 或更高版本，以及 Pi Durable 1.8.x（当前测试基线为 1.8.0）。先创建 PostgreSQL 连接池，再为每个 Harness 打开一个逻辑存储实例。一个 Harness 可以包含根对话、子对话和分支，由应用决定何时使用独立的 Harness。
+需要 Node.js 24 或更高版本，以及 Pi Durable 1.8.x（当前测试基线为 1.8.0）。先创建 PostgreSQL 连接池，再为每个 Harness 打开一个逻辑存储实例。一个 Harness 可以包含根对话、子对话和分支，由应用决定何时使用独立的 Harness。
 
 ```ts
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'

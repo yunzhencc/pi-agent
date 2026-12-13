@@ -35,16 +35,31 @@
     "lint:fix": "eslint --cache --fix .",
     "typecheck": "pnpm run generate-models && tsrs --noEmit",
     "knip": "pnpm run generate-models && knip",
-    "test": "pnpm run build && vitest run",
-    "ci": "pnpm run lint && pnpm run typecheck && pnpm run knip && pnpm run test && pnpm --filter example typecheck",
+    "test": "pnpm run build && pnpm --filter pi-durable-postgres build && vitest run",
+    "ci": "pnpm run lint && pnpm run typecheck && pnpm --filter pi-durable-postgres typecheck && pnpm run knip && pnpm run test && pnpm --filter example typecheck",
     "prepack": "pnpm run build"
   },
   "knip": {
-    "ignoreWorkspaces": ["example"],
+    "ignoreWorkspaces": [
+      "example"
+    ],
     "workspaces": {
       ".": {
-        "entry": ["src/models.generated.ts"],
-        "ignore": ["example/test/media-storage-fixture.ts"]
+        "entry": [
+          "src/models.generated.ts"
+        ],
+        "ignore": [
+          "example/test/media-storage-fixture.ts"
+        ]
+      },
+      "packages/pi-durable-postgres": {
+        "entry": [
+          "test/fixtures/storage-process.ts"
+        ],
+        "project": [
+          "src/**/*.ts",
+          "test/**/*.ts"
+        ]
       }
     }
   },
