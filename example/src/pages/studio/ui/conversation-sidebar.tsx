@@ -1,11 +1,11 @@
-import type { HTMLAttributes, JSX } from 'react'
+import type { CSSProperties, HTMLAttributes, JSX } from 'react'
 import type { SidebarState } from '../model/studio-state'
 import type { ChatThread } from '@/shared/api'
 import { ActionIcon, Button, Drawer, Menu, Modal, ScrollArea, Text, Tooltip } from '@mantine/core'
 import { useDisclosure, useWindowEvent } from '@mantine/hooks'
 import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 interface SidebarProps extends SidebarState {
   resizeHandle: HTMLAttributes<HTMLDivElement> & { 'data-dragging'?: boolean }
@@ -25,6 +25,44 @@ export function ConversationTitle({ title }: { title: string }): JSX.Element {
     ? `${characters.slice(0, 19).join('')}…`
     : title
   return <h1 className="m-0 min-w-0 max-w-[20em] truncate text-sm/5 font-medium" title={title} aria-label={title}>{label}</h1>
+}
+
+function HistoryTitle({ title }: { title: string }): JSX.Element {
+  const viewportRef = useRef<HTMLSpanElement>(null)
+  const trackRef = useRef<HTMLSpanElement>(null)
+  const [animation, setAnimation] = useState<CSSProperties>()
+
+  useEffect(() => {
+    const viewport = viewportRef.current
+    const track = trackRef.current
+    if (!viewport || !track)
+      return
+
+    const observer = new ResizeObserver(() => {
+      const width = viewport.getBoundingClientRect().width
+      const distance = track.getBoundingClientRect().width - width
+      if (width <= 0 || distance < 1) {
+        setAnimation(undefined)
+        return
+      }
+
+      const fontSize = Number.parseFloat(getComputedStyle(track).fontSize)
+      setAnimation({
+        '--thread-title-distance': `${distance}px`,
+        '--thread-title-duration': `${distance / (2 * fontSize)}s`,
+      } as CSSProperties)
+    })
+    observer.observe(viewport)
+    observer.observe(track)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <span ref={viewportRef} className="thread-title relative block overflow-hidden" data-overflow={animation ? true : undefined} style={animation}>
+      <span className="thread-title-label block whitespace-nowrap">{title}</span>
+      <span ref={trackRef} className="thread-title-track pointer-events-none absolute inset-bs-0 start-0 w-max whitespace-nowrap" aria-hidden="true">{title}</span>
+    </span>
+  )
 }
 
 export function ConversationSidebar({ resizeHandle, threads, pageStatus, nextCursor, onLoadMore, current, title, busy, running, onSelect, onRename, onDelete, onNew }: SidebarProps): JSX.Element {
@@ -136,11 +174,17 @@ export function ConversationSidebar({ resizeHandle, threads, pageStatus, nextCur
       </Button>
       <Text size="xs" className="mt-3! flex min-h-8 items-center px-2 text-xs/[18px]! font-medium text-[#fff9]!">最近对话</Text>
       <ScrollArea
-        className="min-h-0 flex-1"
-        type="auto"
-        scrollbarSize={6}
+        className="conversation-history-scroll -mx-3 min-h-0 flex-1"
+        type="scroll"
+        scrollHideDelay={0}
+        scrollbarSize={10}
         scrollbars="y"
-        classNames={{ content: 'block!' }}
+        classNames={{
+          viewport: 'px-3',
+          content: 'block!',
+          scrollbar: 'conversation-history-scrollbar',
+          thumb: 'conversation-history-thumb',
+        }}
         viewportRef={listViewport}
         onScrollPositionChange={({ y }) => {
           const viewport = listViewport.current
@@ -204,7 +248,7 @@ export function ConversationSidebar({ resizeHandle, threads, pageStatus, nextCur
                         onClick={() => select(thread.id)}
                         title={thread.title}
                       >
-                        <span className="block truncate">{thread.title}</span>
+                        <HistoryTitle key={thread.title} title={thread.title} />
                       </button>
                     )}
                 {run?.pending && <span className="flex-none rounded-[5px] bg-[#ffffff12] px-1.5 text-[11px]/[18px] text-[#d7d9dc]" role="status">{runningLabels[run.mode]}</span>}

@@ -1,7 +1,7 @@
 import type { JSX, ReactNode } from 'react'
-import type { VirtuosoHandle } from 'react-virtuoso'
+import type { ScrollerProps, VirtuosoHandle } from 'react-virtuoso'
 import type { TimelineState } from '../model/studio-state'
-import { ActionIcon, Button, CopyButton, Loader, Tooltip } from '@mantine/core'
+import { ActionIcon, Button, CopyButton, Loader, ScrollArea, Tooltip } from '@mantine/core'
 import { cn } from 'cn'
 import { useContext, useMemo, useRef } from 'react'
 import { Virtuoso } from 'react-virtuoso'
@@ -14,9 +14,31 @@ import { GenerationCard } from './generation-card'
 import { UserMessageContent } from './user-message-content'
 import '@copilotkit/react-core/v2/styles.css'
 
+function TimelineScroller({ children, ref, style, className, ...viewportProps }: ScrollerProps & { className?: string }): JSX.Element {
+  return (
+    <ScrollArea
+      className={className}
+      classNames={{
+        content: 'block!',
+        viewport: 'overscroll-y-contain',
+        scrollbar: 'timeline-scrollbar',
+        thumb: 'timeline-scrollbar-thumb',
+      }}
+      type="scroll"
+      scrollbars="y"
+      scrollbarSize={10}
+      viewportRef={ref}
+      viewportProps={{ ...viewportProps, style }}
+    >
+      {children}
+    </ScrollArea>
+  )
+}
+
 const timelineComponents = {
   Header: ({ context }: { context: { header: ReactNode } }) => context.header,
   Footer: ({ context }: { context: { footer: ReactNode } }) => context.footer,
+  Scroller: TimelineScroller,
 }
 
 export function ConversationTimeline({
@@ -122,7 +144,7 @@ export function ConversationTimeline({
         <Virtuoso
           key={threadId}
           ref={timeline}
-          className="h-full overscroll-y-contain [container-type:inline-size]"
+          className="h-full [container-type:inline-size]"
           data={timelineMessages}
           computeItemKey={(_, message) => message.id}
           firstItemIndex={firstItemIndex}
