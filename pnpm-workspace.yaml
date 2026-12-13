@@ -1,8 +1,5 @@
 minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
-  - '@earendil-works/pi-ai@1.9.1'
-  - '@earendil-works/pi-schema@1.9.1'
-  - '@earendil-works/pi-telemetry@1.9.1'
   - '@mantine/core@9.9.1'
   - '@mantine/hooks@9.9.1'
   - '@rolldown/binding-android-arm-eabi@1.5.0'
@@ -22,10 +19,20 @@ minimumReleaseAgeExclude:
   - '@rolldown/binding-win32-arm64-msvc@1.5.0'
   - '@rolldown/binding-win32-x64-msvc@1.5.0'
   - '@types/node@26.6.12'
-  - react-virtuoso@4.18.25
   - rolldown-plugin-dts@0.31.0
   - rolldown@1.5.0
   - tsdown@0.23.10
+  - '@copilotkit/a2ui-renderer@1.92.1'
+  - '@copilotkit/core@1.92.1'
+  - '@copilotkit/learning@1.92.1'
+  - '@copilotkit/mcp-apps-renderer@1.92.1'
+  - '@copilotkit/react-core@1.92.1'
+  - '@copilotkit/runtime-client-gql@1.92.1'
+  - '@copilotkit/runtime@1.92.1'
+  - '@copilotkit/shared@1.92.1'
+  - '@copilotkit/web-components@1.92.1'
+  - '@copilotkit/web-inspector@1.92.1'
+  - files-sdk@3.2.2
 
 trustPolicy: no-downgrade
 shellEmulator: true
