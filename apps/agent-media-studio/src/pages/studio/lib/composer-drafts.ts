@@ -37,7 +37,7 @@ let database: Promise<IDBDatabase> | undefined
 
 function openComposerDatabase(): Promise<IDBDatabase> {
   database ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('pi-ai-adapters-studio', 5)
+    const request = indexedDB.open('@yunzhen/pi-ai-studio', 5)
     request.onupgradeneeded = (event) => {
       const db = request.result
       const store = db.objectStoreNames.contains(storeName)

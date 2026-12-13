@@ -1,0 +1,25 @@
+{
+  "fal-image-queue": {
+    "image:fal-ai/flux-2": {
+      "type": "image",
+      "id": "fal-ai/flux-2",
+      "name": "FLUX.2",
+      "api": "fal-image-queue",
+      "provider": "fal-queue",
+      "baseUrl": "https://queue.fal.run",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "image"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      }
+    }
+  }
+}

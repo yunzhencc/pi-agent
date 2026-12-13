@@ -17,7 +17,7 @@ const { createVideoClient, submit, waitForResult } = vi.hoisted(() => ({
   waitForResult: vi.fn(),
 }))
 
-vi.mock(import('pi-ai-adapters/qiniu'), async importOriginal => ({
+vi.mock(import('@yunzhen/pi-ai/qiniu'), async importOriginal => ({
   ...await importOriginal(),
   createQiniuVideoClient: createVideoClient,
 }))

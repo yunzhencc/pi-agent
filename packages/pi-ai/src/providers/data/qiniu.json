@@ -1,0 +1,623 @@
+{
+  "qiniu-image-queue": {
+    "image:google/nano-banana-2.1": {
+      "type": "image",
+      "id": "google/nano-banana-2.1",
+      "name": "Nano Banana 2.1",
+      "api": "qiniu-image-queue",
+      "provider": "qiniu-queue",
+      "baseUrl": "https://api.qnaigc.com/queue",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "image"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      }
+    },
+    "image:fal-ai/gemini-3-pro-image-preview": {
+      "type": "image",
+      "id": "fal-ai/gemini-3-pro-image-preview",
+      "name": "Nano Banana Pro",
+      "api": "qiniu-image-queue",
+      "provider": "qiniu-queue",
+      "baseUrl": "https://api.qnaigc.com/queue",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "image"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      }
+    },
+    "image:fal-ai/gemini-3.1-flash-image-preview": {
+      "type": "image",
+      "id": "fal-ai/gemini-3.1-flash-image-preview",
+      "name": "Gemini 3.1 Flash Image",
+      "api": "qiniu-image-queue",
+      "provider": "qiniu-queue",
+      "baseUrl": "https://api.qnaigc.com/queue",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "image"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      }
+    },
+    "image:google/nano-banana-2-lite": {
+      "type": "image",
+      "id": "google/nano-banana-2-lite",
+      "name": "Gemini 3.1 Flash Lite Image",
+      "api": "qiniu-image-queue",
+      "provider": "qiniu-queue",
+      "baseUrl": "https://api.qnaigc.com/queue",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "image"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      }
+    },
+    "image:openai/gpt-image-2": {
+      "type": "image",
+      "id": "openai/gpt-image-2",
+      "name": "GPT-Image-2",
+      "api": "qiniu-image-queue",
+      "provider": "qiniu-queue",
+      "baseUrl": "https://api.qnaigc.com/queue",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "image"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      }
+    },
+    "image:openai/gpt-image-2.5-flare": {
+      "type": "image",
+      "id": "openai/gpt-image-2.5-flare",
+      "name": "GPT-Image-2.5-Flare",
+      "api": "qiniu-image-queue",
+      "provider": "qiniu-queue",
+      "baseUrl": "https://api.qnaigc.com/queue",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "image"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      }
+    },
+    "image:openai/gpt-image-2.5-sunburst": {
+      "type": "image",
+      "id": "openai/gpt-image-2.5-sunburst",
+      "name": "GPT-Image-2.5-Sunburst",
+      "api": "qiniu-image-queue",
+      "provider": "qiniu-queue",
+      "baseUrl": "https://api.qnaigc.com/queue",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "image"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      }
+    },
+    "image:openai/gpt-image-2.6-flare": {
+      "type": "image",
+      "id": "openai/gpt-image-2.6-flare",
+      "name": "GPT-Image-2.6-Flare",
+      "api": "qiniu-image-queue",
+      "provider": "qiniu-queue",
+      "baseUrl": "https://api.qnaigc.com/queue",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "image"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      }
+    },
+    "image:openai/gpt-image-2.6-sunburst": {
+      "type": "image",
+      "id": "openai/gpt-image-2.6-sunburst",
+      "name": "GPT-Image-2.6-Sunburst",
+      "api": "qiniu-image-queue",
+      "provider": "qiniu-queue",
+      "baseUrl": "https://api.qnaigc.com/queue",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "image"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      }
+    },
+    "image:kling/kling-image-4.0": {
+      "type": "image",
+      "id": "kling/kling-image-4.0",
+      "name": "Kling Image 4.0",
+      "api": "qiniu-image-queue",
+      "provider": "qiniu-queue",
+      "baseUrl": "https://api.qnaigc.com/queue",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "image"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      }
+    }
+  },
+  "image-volcengine": {
+    "image:bytedance/doubao-seedream-5.5": {
+      "type": "image",
+      "id": "bytedance/doubao-seedream-5.5",
+      "name": "Seedream 5.5",
+      "api": "image-volcengine",
+      "provider": "qiniu-volcengine",
+      "baseUrl": "https://api.qnaigc.com/volcengine/v3/images/generations",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "image"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      }
+    },
+    "image:bytedance/doubao-seedream-5.0-pro": {
+      "type": "image",
+      "id": "bytedance/doubao-seedream-5.0-pro",
+      "name": "Seedream 5.0 Pro",
+      "api": "image-volcengine",
+      "provider": "qiniu-volcengine",
+      "baseUrl": "https://api.qnaigc.com/volcengine/v3/images/generations",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "image"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      }
+    },
+    "image:bytedance/doubao-seedream-5.0-flash": {
+      "type": "image",
+      "id": "bytedance/doubao-seedream-5.0-flash",
+      "name": "Seedream 5.0 Flash",
+      "api": "image-volcengine",
+      "provider": "qiniu-volcengine",
+      "baseUrl": "https://api.qnaigc.com/volcengine/v3/images/generations",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "image"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      }
+    }
+  },
+  "openai-completions": {
+    "chat:deepseek/deepseek-v4-pro-0813": {
+      "type": "chat",
+      "id": "deepseek/deepseek-v4-pro-0813",
+      "name": "DeepSeek-V4-Pro",
+      "api": "openai-completions",
+      "provider": "qiniu",
+      "baseUrl": "https://api.qnaigc.com/v1",
+      "reasoning": true,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 1.3043478260869565,
+        "output": 3.913043478260869,
+        "cacheRead": 0.043478260869565216,
+        "cacheWrite": 0
+      }
+    },
+    "chat:deepseek/deepseek-v4.1-flash-1017": {
+      "type": "chat",
+      "id": "deepseek/deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash-1017",
+      "api": "openai-completions",
+      "provider": "qiniu",
+      "baseUrl": "https://api.qnaigc.com/v1",
+      "reasoning": true,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0.2898550724637681,
+        "output": 1.1594202898550725,
+        "cacheRead": 0.005797101449275362,
+        "cacheWrite": 0
+      }
+    },
+    "chat:qwen/qwen3.7-flash": {
+      "type": "chat",
+      "id": "qwen/qwen3.7-flash",
+      "name": "Qwen3.7 Flash",
+      "api": "openai-completions",
+      "provider": "qiniu",
+      "baseUrl": "https://api.qnaigc.com/v1",
+      "reasoning": true,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0.028985507246376812,
+        "output": 0.11594202898550725,
+        "cacheRead": 0.005797101449275362,
+        "cacheWrite": 0.036231884057971016,
+        "tiers": [
+          {
+            "inputTokensAbove": 32000,
+            "input": 0.08695652173913043,
+            "output": 0.34782608695652173,
+            "cacheRead": 0.017391304347826084,
+            "cacheWrite": 0.10869565217391304
+          },
+          {
+            "inputTokensAbove": 256000,
+            "input": 0.17391304347826086,
+            "output": 0.6956521739130435,
+            "cacheRead": 0.03478260869565217,
+            "cacheWrite": 0.21739130434782608
+          }
+        ]
+      }
+    },
+    "chat:qwen/qwen3.7-plus": {
+      "type": "chat",
+      "id": "qwen/qwen3.7-plus",
+      "name": "Qwen3.7 Plus",
+      "api": "openai-completions",
+      "provider": "qiniu",
+      "baseUrl": "https://api.qnaigc.com/v1",
+      "reasoning": true,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0.2898550724637681,
+        "output": 1.1594202898550725,
+        "cacheRead": 0.057971014492753624,
+        "cacheWrite": 0.36231884057971014,
+        "tiers": [
+          {
+            "inputTokensAbove": 256000,
+            "input": 0.8695652173913043,
+            "output": 3.4782608695652173,
+            "cacheRead": 0.17391304347826086,
+            "cacheWrite": 1.0869565217391304
+          }
+        ]
+      }
+    },
+    "chat:qwen/qwen3.7-max": {
+      "type": "chat",
+      "id": "qwen/qwen3.7-max",
+      "name": "Qwen3.7 Max",
+      "api": "openai-completions",
+      "provider": "qiniu",
+      "baseUrl": "https://api.qnaigc.com/v1",
+      "reasoning": true,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 1.7391304347826086,
+        "output": 5.217391304347826,
+        "cacheRead": 0.34782608695652173,
+        "cacheWrite": 2.1739130434782608
+      }
+    },
+    "chat:qwen/qwen3.8-flash-next": {
+      "type": "chat",
+      "id": "qwen/qwen3.8-flash-next",
+      "name": "Qwen3.8 Flash Next",
+      "api": "openai-completions",
+      "provider": "qiniu",
+      "baseUrl": "https://api.qnaigc.com/v1",
+      "reasoning": true,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0.14492753623188406,
+        "output": 0.43478260869565216,
+        "cacheRead": 0.014492753623188406,
+        "cacheWrite": 0.18115942028985507
+      }
+    },
+    "chat:qwen/qwen3.8-max": {
+      "type": "chat",
+      "id": "qwen/qwen3.8-max",
+      "name": "Qwen3.8 Max",
+      "api": "openai-completions",
+      "provider": "qiniu",
+      "baseUrl": "https://api.qnaigc.com/v1",
+      "reasoning": true,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 1.7391304347826086,
+        "output": 5.217391304347826,
+        "cacheRead": 0.21739130434782608,
+        "cacheWrite": 2.1739130434782608
+      }
+    }
+  },
+  "openai-responses": {
+    "chat:openai/gpt-6.2-astra": {
+      "type": "chat",
+      "id": "openai/gpt-6.2-astra",
+      "name": "GPT-6.2-Astra",
+      "api": "openai-responses",
+      "provider": "qiniu",
+      "baseUrl": "https://api.qnaigc.com/bypass/openai/v1",
+      "reasoning": true,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 8,
+        "output": 40,
+        "cacheRead": 0.4,
+        "cacheWrite": 10,
+        "tiers": [
+          {
+            "inputTokensAbove": 272000,
+            "input": 16,
+            "output": 60,
+            "cacheRead": 0.8,
+            "cacheWrite": 20
+          }
+        ]
+      }
+    },
+    "chat:openai/gpt-6.2-sol": {
+      "type": "chat",
+      "id": "openai/gpt-6.2-sol",
+      "name": "GPT-6.2-Sol",
+      "api": "openai-responses",
+      "provider": "qiniu",
+      "baseUrl": "https://api.qnaigc.com/bypass/openai/v1",
+      "reasoning": true,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 2,
+        "output": 10,
+        "cacheRead": 0.1,
+        "cacheWrite": 2.5,
+        "tiers": [
+          {
+            "inputTokensAbove": 272000,
+            "input": 4,
+            "output": 15,
+            "cacheRead": 0.2,
+            "cacheWrite": 5
+          }
+        ]
+      }
+    },
+    "chat:openai/gpt-6.1-sol": {
+      "type": "chat",
+      "id": "openai/gpt-6.1-sol",
+      "name": "GPT-6.1-Sol",
+      "api": "openai-responses",
+      "provider": "qiniu",
+      "baseUrl": "https://api.qnaigc.com/bypass/openai/v1",
+      "reasoning": true,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 2,
+        "output": 10,
+        "cacheRead": 0.1,
+        "cacheWrite": 2.5,
+        "tiers": [
+          {
+            "inputTokensAbove": 272000,
+            "input": 4,
+            "output": 15,
+            "cacheRead": 0.2,
+            "cacheWrite": 5
+          }
+        ]
+      }
+    },
+    "chat:openai/gpt-6.1-terra": {
+      "type": "chat",
+      "id": "openai/gpt-6.1-terra",
+      "name": "GPT-6.1-Terra",
+      "api": "openai-responses",
+      "provider": "qiniu",
+      "baseUrl": "https://api.qnaigc.com/bypass/openai/v1",
+      "reasoning": true,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.05,
+        "cacheWrite": 1.25,
+        "tiers": [
+          {
+            "inputTokensAbove": 272000,
+            "input": 2,
+            "output": 7.5,
+            "cacheRead": 0.1,
+            "cacheWrite": 2.5
+          }
+        ]
+      }
+    },
+    "chat:openai/gpt-6-astra": {
+      "type": "chat",
+      "id": "openai/gpt-6-astra",
+      "name": "GPT-6-Astra",
+      "api": "openai-responses",
+      "provider": "qiniu",
+      "baseUrl": "https://api.qnaigc.com/bypass/openai/v1",
+      "reasoning": true,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 10,
+        "output": 50,
+        "cacheRead": 1,
+        "cacheWrite": 12.5,
+        "tiers": [
+          {
+            "inputTokensAbove": 272000,
+            "input": 20,
+            "output": 75,
+            "cacheRead": 2,
+            "cacheWrite": 25
+          }
+        ]
+      }
+    },
+    "chat:openai/gpt-6-luna": {
+      "type": "chat",
+      "id": "openai/gpt-6-luna",
+      "name": "GPT-6-Luna",
+      "api": "openai-responses",
+      "provider": "qiniu",
+      "baseUrl": "https://api.qnaigc.com/bypass/openai/v1",
+      "reasoning": true,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0.1,
+        "output": 0.5,
+        "cacheRead": 0.01,
+        "cacheWrite": 0.125,
+        "tiers": [
+          {
+            "inputTokensAbove": 272000,
+            "input": 0.2,
+            "output": 0.75,
+            "cacheRead": 0.02,
+            "cacheWrite": 0.25
+          }
+        ]
+      }
+    },
+    "chat:openai/gpt-6-sol": {
+      "type": "chat",
+      "id": "openai/gpt-6-sol",
+      "name": "GPT-6-Sol",
+      "api": "openai-responses",
+      "provider": "qiniu",
+      "baseUrl": "https://api.qnaigc.com/bypass/openai/v1",
+      "reasoning": true,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 2,
+        "output": 10,
+        "cacheRead": 0.2,
+        "cacheWrite": 2.5,
+        "tiers": [
+          {
+            "inputTokensAbove": 272000,
+            "input": 4,
+            "output": 15,
+            "cacheRead": 0.4,
+            "cacheWrite": 5
+          }
+        ]
+      }
+    }
+  }
+}

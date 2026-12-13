@@ -37,7 +37,7 @@
     "cn": "0.5.2",
     "files-sdk": "^3.2.2",
     "kysely": "0.29.9",
-    "pi-ai-adapters": "workspace:*",
+    "@yunzhen/pi-ai": "workspace:*",
     "pi-web-access": "0.48.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

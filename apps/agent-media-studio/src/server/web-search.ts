@@ -104,7 +104,7 @@ export function getWebSearch(): WebSearch | undefined {
     ])
     // Isolate each invocation from local Pi settings, including provider credentials.
     const directory = await mkdtemp(join(tmpdir(), 'pi-adapters-search-'))
-    const client = new Client({ name: 'pi-ai-adapters-example', version: '1.0.0' })
+    const client = new Client({ name: '@yunzhen/pi-ai-example', version: '1.0.0' })
     try {
       requestSignal.throwIfAborted()
       const env: Record<string, string> = {

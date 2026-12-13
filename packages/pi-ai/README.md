@@ -1,14 +1,14 @@
-# pi-ai-adapters
+# @yunzhen/pi-ai
 
 面向 Pi AI 的供应商适配器。提供 Fal 风格的通用图片队列协议以及七牛和 fal.ai 图片生成适配器，兼容 Node.js 24+ 和 Pi AI 1.8.x。
 
 ## 七牛图片生成
 
-安装 `pi-ai-adapters` 和 `@earendil-works/pi-ai` 后，设置环境变量 `QINIU_API_KEY`，然后通过 Pi AI 的模型集合注册适配器。也可以在调用 `generateImages()` 时传入 `apiKey`。
+安装 `@yunzhen/pi-ai` 和 `@earendil-works/pi-ai` 后，设置环境变量 `QINIU_API_KEY`，然后通过 Pi AI 的模型集合注册适配器。也可以在调用 `generateImages()` 时传入 `apiKey`。
 
 ```ts
 import { createModels } from '@earendil-works/pi-ai'
-import { createQiniuImageProvider } from 'pi-ai-adapters/qiniu'
+import { createQiniuImageProvider } from '@yunzhen/pi-ai/qiniu'
 
 const models = createModels()
 models.setProvider(createQiniuImageProvider())
@@ -35,7 +35,7 @@ if (result.stopReason === 'stop')
 
 ```ts
 import { createModels } from '@earendil-works/pi-ai'
-import { createFalImageProvider } from 'pi-ai-adapters/fal'
+import { createFalImageProvider } from '@yunzhen/pi-ai/fal'
 
 const models = createModels()
 models.setProvider(createFalImageProvider())
@@ -55,12 +55,12 @@ const result = await models.generateImages(model, {
 
 ## 火山格式同步图片
 
-火山方舟和七牛 Modelink 共用 `pi-ai-adapters/image-volcengine` 的同步协议。它使用一次 Bearer 鉴权的 JSON 请求，直接返回图片和元数据。
+火山方舟和七牛 Modelink 共用 `@yunzhen/pi-ai/image-volcengine` 的同步协议。它使用一次 Bearer 鉴权的 JSON 请求，直接返回图片和元数据。
 
-通过 `pi-ai-adapters/volcengine` 导入 `createVolcengineLayerClient()`，对一张 PNG 或 JPEG 执行 Seedream 5.5 图层拆分。方舟直连使用 `target: 'ark'` 和火山方舟 API Key；通过七牛使用 `target: 'modelink'` 和 Modelink API Key。
+通过 `@yunzhen/pi-ai/volcengine` 导入 `createVolcengineLayerClient()`，对一张 PNG 或 JPEG 执行 Seedream 5.5 图层拆分。方舟直连使用 `target: 'ark'` 和火山方舟 API Key；通过七牛使用 `target: 'modelink'` 和 Modelink API Key。
 
 ```ts
-import { createVolcengineLayerClient } from 'pi-ai-adapters/volcengine'
+import { createVolcengineLayerClient } from '@yunzhen/pi-ai/volcengine'
 
 const client = createVolcengineLayerClient({
   target: 'ark',
@@ -90,7 +90,7 @@ Kling Image 4.0 使用 `createQiniuImageClient()`，模型 ID 为 `kling/kling-i
 使用 `kling: { mode: 'series', count: 2 }` 提交一次原生组图任务，返回的 `output` 依次包含整组图片。组图支持 2～10 张或 `'auto'`。使用 `kling: { mode: 'single', count: 2 }` 可在一次任务中生成多张独立候选图，支持 1～9 张。省略 `kling` 时默认生成一张。
 
 ```ts
-import { createFalImageClient } from 'pi-ai-adapters/fal'
+import { createFalImageClient } from '@yunzhen/pi-ai/fal'
 
 const client = createFalImageClient({ apiKey: process.env.FAL_KEY! })
 const result = await client.generateImages({
@@ -107,7 +107,7 @@ const result = await client.generateImages({
 
 ## 通用图片队列
 
-从 `pi-ai-adapters/image-queue` 导入 `createImageQueueClient()`。传入队列根地址、鉴权头和可选的媒体来源。供应商适配器可以共用以下方法：
+从 `@yunzhen/pi-ai/image-queue` 导入 `createImageQueueClient()`。传入队列根地址、鉴权头和可选的媒体来源。供应商适配器可以共用以下方法：
 
 - `submit(route, payload)` 提交 JSON，返回包含任务 ID、状态地址和结果地址的可序列化凭证。
 - `result(ticket, options)` 轮询并返回原始 JSON。可以在另一进程载入保存的凭证后继续轮询。
@@ -138,7 +138,7 @@ Vitest 使用本地 HTTP 服务和模拟响应验证协议与 Pi AI 集成，测
 也可以直接调用 `waitForResult` 轮询并拿到结果。
 
 ```ts
-import { createFalVideoClient } from 'pi-ai-adapters/fal'
+import { createFalVideoClient } from '@yunzhen/pi-ai/fal'
 
 const client = createFalVideoClient({ apiKey: process.env.FAL_KEY! })
 const ticket = await client.submit({
@@ -148,16 +148,16 @@ const ticket = await client.submit({
 const { url } = await client.waitForResult(ticket, { timeoutMs: 300_000 })
 ```
 
-其他供应商可以实现 `pi-ai-adapters/video-queue` 导出的 `VideoQueueClient` 契约。
+其他供应商可以实现 `@yunzhen/pi-ai/video-queue` 导出的 `VideoQueueClient` 契约。
 
 ### Modelink Kling 2.5 Turbo
 
-通过 `pi-ai-adapters/qiniu` 的 `createQiniuVideoClient()` 接入 Modelink 的 Fal 格式视频队列。
+通过 `@yunzhen/pi-ai/qiniu` 的 `createQiniuVideoClient()` 接入 Modelink 的 Fal 格式视频队列。
 文生视频用 `type: 'text'`（Pro）。图生视频用 `type: 'image'`（Standard 或 Pro，默认 Pro），并传入首帧 `imageUrl` 和可选尾帧 `tailImageUrl`。
 两种模式都可以指定 5 或 10 秒，也可以省略时长使用供应商默认值。
 
 ```ts
-import { createQiniuVideoClient } from 'pi-ai-adapters/qiniu'
+import { createQiniuVideoClient } from '@yunzhen/pi-ai/qiniu'
 
 const client = createQiniuVideoClient({
   apiKey: (process.env.MODELINK_API_KEY ?? process.env.QINIU_API_KEY)!,
@@ -216,7 +216,7 @@ const { url } = await client.waitForResult(ticket)
 
 ### 火山方舟 Seedance
 
-通过 `pi-ai-adapters/volcengine` 的 `createVolcengineVideoClient({ apiKey })` 提交方舟异步视频任务。支持 Seedance 2.5、2.5 Flash、2.0、2.0 Fast 和 2.0 Mini，默认使用 Seedance 2.5。模型 ID 可在包根入口的 `VOLCENGINE_VIDEO_MODELS` 中查阅。配置或请求中的 `model` 也接受方舟推理接入点 ID。
+通过 `@yunzhen/pi-ai/volcengine` 的 `createVolcengineVideoClient({ apiKey })` 提交方舟异步视频任务。支持 Seedance 2.5、2.5 Flash、2.0、2.0 Fast 和 2.0 Mini，默认使用 Seedance 2.5。模型 ID 可在包根入口的 `VOLCENGINE_VIDEO_MODELS` 中查阅。配置或请求中的 `model` 也接受方舟推理接入点 ID。
 
 文生视频用 `type: 'text'` 和 `prompt`。首帧用 `type: 'image'` 和 `imageUrl`，首尾帧再加 `tailImageUrl`。多模态参考用 `type: 'reference'` 和 `media: [{ type, url }]`，素材类型为 `image`、`video` 或 `audio`。Seedance 2.0 系列的音频参考需要同时提供图片或视频。
 

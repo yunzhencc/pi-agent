@@ -151,7 +151,7 @@ export async function readWebPage(value: string, signal: AbortSignal): Promise<W
     AbortSignal.timeout(timeoutMs),
   ])
   const directory = await mkdtemp(join(tmpdir(), 'pi-adapters-page-'))
-  const client = new Client({ name: 'pi-ai-adapters-page-reader', version: '1.0.0' })
+  const client = new Client({ name: '@yunzhen/pi-ai-page-reader', version: '1.0.0' })
   try {
     await writeFile(join(directory, 'web-search.json'), JSON.stringify({
       maxInlineContentChars: sliceChars,

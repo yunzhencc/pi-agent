@@ -1,0 +1,69 @@
+{
+  "name": "@yunzhen/pi-ai",
+  "type": "module",
+  "version": "0.1.0",
+  "packageManager": "pnpm@12.28.0",
+  "description": "Provider adapters for Pi AI.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yunzhencc/pi-agent.git",
+    "directory": "packages/pi-ai"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./fal": "./dist/fal.mjs",
+    "./image-queue": "./dist/image-queue.mjs",
+    "./image-volcengine": "./dist/image-volcengine.mjs",
+    "./qiniu": "./dist/qiniu.mjs",
+    "./video-queue": "./dist/video-queue.mjs",
+    "./volcengine": "./dist/volcengine.mjs",
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.mts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "generate-models": "node catalog/generate.ts",
+    "build": "pnpm run generate-models && tsdown",
+    "dev": "pnpm run generate-models && tsdown --watch",
+    "lint": "eslint --cache --config ../../eslint.config.mjs .",
+    "lint:fix": "eslint --cache --config ../../eslint.config.mjs --fix .",
+    "typecheck": "pnpm run generate-models && tsrs --noEmit",
+    "knip": "pnpm --workspace-root exec knip --workspace @yunzhen/pi-ai",
+    "test": "pnpm run build && vitest run",
+    "prepack": "pnpm run build"
+  },
+  "knip": {
+    "entry": [
+      "src/models.generated.ts"
+    ],
+    "project": [
+      "src/**/*.ts",
+      "catalog/**/*.ts",
+      "test/**/*.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": "~1.8.0"
+  },
+  "devDependencies": {
+    "@antfu/eslint-config": "^10.0.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "eslint-plugin-slop": "^0.1.3",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "knip": "^6.55.0",
+    "publint": "^0.3.25",
+    "tsdown": "^0.23.10",
+    "tsrs": "7.1.0-rc.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

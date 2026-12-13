@@ -1,4 +1,4 @@
-import type { qiniuSeedance25FlashModel, QiniuWanVideoInput, QiniuWanVideoModel } from 'pi-ai-adapters/qiniu'
+import type { qiniuSeedance25FlashModel, QiniuWanVideoInput, QiniuWanVideoModel } from '@yunzhen/pi-ai/qiniu'
 import { maxGenerationReferences } from '@/shared/api'
 
 const seedance25FlashModel: typeof qiniuSeedance25FlashModel = 'bytedance/doubao-seedance-2-5-flash-261115'

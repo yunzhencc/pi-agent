@@ -5,11 +5,12 @@ export default defineConfig({
     projects: [
       {
         test: {
-          name: 'adapters',
-          include: ['test/**/*.test.ts'],
+          name: 'pi-ai',
+          include: ['packages/pi-ai/test/**/*.test.ts'],
         },
       },
       './apps/agent-media-studio/vitest.config.ts',
+      './packages/pi-ai/vitest.config.ts',
       './packages/pi-durable-postgres/vitest.config.ts',
     ],
   },

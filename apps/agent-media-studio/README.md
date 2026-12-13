@@ -8,7 +8,7 @@ pnpm build
 pnpm --dir example dev
 ```
 
-打开终端显示的本地地址。提供 `QINIU_API_KEY` 后，Agent 通过 workspace 依赖 `pi-ai-adapters/qiniu` 读取七牛 Modelink 对话模型目录，使用 Pi 的 Chat Completions 或 Responses API 调用所选模型，再将文本增量转成 CopilotKit 的 AG-UI 事件。示例会优先读取环境变量或示例目录的 `.env`，也可复用仓库根目录 `.env` 的同名密钥。没有密钥时使用本地演示 Agent。可用 `CHAT_MODEL` 覆盖默认模型 ID `deepseek/deepseek-v4.1-flash-1017`。
+打开终端显示的本地地址。提供 `QINIU_API_KEY` 后，Agent 通过 workspace 依赖 `@yunzhen/pi-ai/qiniu` 读取七牛 Modelink 对话模型目录，使用 Pi 的 Chat Completions 或 Responses API 调用所选模型，再将文本增量转成 CopilotKit 的 AG-UI 事件。示例会优先读取环境变量或示例目录的 `.env`，也可复用仓库根目录 `.env` 的同名密钥。没有密钥时使用本地演示 Agent。可用 `CHAT_MODEL` 覆盖默认模型 ID `deepseek/deepseek-v4.1-flash-1017`。
 
 对话数据库默认保存在 `.data/chat.sqlite`。左侧可创建和切换本地会话，首条消息保存后，有七牛云密钥时固定使用七牛云 DeepSeek V4.1 Flash（`deepseek/deepseek-v4.1-flash-1017`）在后台生成简短标题。生成期间、生成失败或使用本地演示 Agent 时，侧栏显示首条消息的摘要。生成的标题随会话保存在 SQLite，刷新页面后仍可见。输入框支持 `Enter` 或 `⌘/Ctrl + Enter` 发送，`Shift + Enter` 换行。输入法正在组字时，回车用于确认候选词。
 

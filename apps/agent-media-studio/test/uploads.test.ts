@@ -13,7 +13,7 @@ import { getMediaFiles } from '../src/server/storage-config'
 const { generateImages } = vi.hoisted(() => ({
   generateImages: vi.fn(),
 }))
-vi.mock(import('pi-ai-adapters/qiniu'), async importOriginal => ({
+vi.mock(import('@yunzhen/pi-ai/qiniu'), async importOriginal => ({
   ...await importOriginal(),
   createQiniuImageClient: () => ({ generateImages }),
 }))

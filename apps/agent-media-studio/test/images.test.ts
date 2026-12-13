@@ -17,12 +17,12 @@ const { createSeedreamClient, generateImages, generateSeedream } = vi.hoisted(()
   generateImages: vi.fn(),
   generateSeedream: vi.fn(),
 }))
-vi.mock(import('pi-ai-adapters/qiniu'), async importOriginal => ({
+vi.mock(import('@yunzhen/pi-ai/qiniu'), async importOriginal => ({
   ...await importOriginal(),
   createQiniuImageClient: () => ({ generateImages }),
 }))
 
-vi.mock(import('pi-ai-adapters/volcengine'), async importOriginal => ({
+vi.mock(import('@yunzhen/pi-ai/volcengine'), async importOriginal => ({
   ...await importOriginal(),
   createVolcengineImageClient: createSeedreamClient.mockReturnValue({ generateImages: generateSeedream }),
 }))

@@ -1,5 +1,5 @@
 {
-  "name": "pi-durable-postgres",
+  "name": "@yunzhen/pi-durable-postgres",
   "type": "module",
   "version": "0.1.0",
   "description": "PostgreSQL storage adapter for Pi Durable, providing transactional persistence for agent conversations, tasks, and documents.",

@@ -1,4 +1,4 @@
-import type { VolcengineImageBackground } from 'pi-ai-adapters/volcengine'
+import type { VolcengineImageBackground } from '@yunzhen/pi-ai/volcengine'
 
 export const klingImageModel = 'kling/kling-image-4.0'
 
