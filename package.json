@@ -13,7 +13,7 @@
     "build": "pnpm --filter @yunzhen/pi-ai build && pnpm --filter @yunzhen/pi-durable-postgres build && pnpm --filter agent-media-studio build",
     "lint": "eslint --cache .",
     "lint:fix": "eslint --cache --fix .",
-    "typecheck": "pnpm --filter @yunzhen/pi-ai typecheck && pnpm --filter @yunzhen/pi-durable-postgres typecheck && pnpm --filter agent-media-studio typecheck",
+    "typecheck": "pnpm --filter @yunzhen/pi-ai build && pnpm --filter @yunzhen/pi-ai typecheck && pnpm --filter @yunzhen/pi-durable-postgres typecheck && pnpm --filter agent-media-studio typecheck",
     "knip": "pnpm --filter @yunzhen/pi-ai knip && pnpm --filter @yunzhen/pi-durable-postgres knip",
     "test": "pnpm --filter @yunzhen/pi-ai build && pnpm --filter @yunzhen/pi-durable-postgres build && vitest run",
     "ci": "pnpm run workspace:check && pnpm run lint && pnpm run typecheck && pnpm run knip && pnpm run test"
