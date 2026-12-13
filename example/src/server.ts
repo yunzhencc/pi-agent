@@ -4,18 +4,18 @@ import { handleAgent } from './server/agent'
 import { startGenerationWorker } from './server/generation-queue'
 import { executeQueuedMedia, hasPublishedQueuedMedia } from './server/media'
 
-let generationWorker: Promise<void> | undefined
+const workerState = globalThis as typeof globalThis & { piStudioGenerationWorker?: Promise<void> }
 
 export function runGenerationWorker(): Promise<void> {
-  generationWorker ??= startGenerationWorker(executeQueuedMedia, { hasPublished: hasPublishedQueuedMedia }).finally(() => {
-    generationWorker = undefined
+  workerState.piStudioGenerationWorker ??= startGenerationWorker(executeQueuedMedia, { hasPublished: hasPublishedQueuedMedia }).finally(() => {
+    workerState.piStudioGenerationWorker = undefined
   })
-  return generationWorker
+  return workerState.piStudioGenerationWorker
 }
 
 export default createServerEntry({
   fetch(request, options) {
-    if (process.env.GENERATION_WORKER !== 'external' && !generationWorker) {
+    if (process.env.GENERATION_WORKER !== 'external' && !workerState.piStudioGenerationWorker) {
       void runGenerationWorker().catch((error: unknown) => {
         console.error('Generation worker stopped:', error)
       })

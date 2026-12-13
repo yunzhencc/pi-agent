@@ -81,9 +81,15 @@ const activeStatuses = ['queued', 'running'] as const
 const leaseMs = 15_000
 const retryDelayMs = 400
 const uncertainSubmission = '供应商可能已受理此任务，提交结果未知。请在确认供应商状态后重试。'
-let queue: Promise<{ db: Kysely<QueueDatabase>, config: QueueManagerConfig }> | undefined
-let runStage: GenerationHandler | undefined
-let hasPublished: PublicationCheck | undefined
+interface GenerationQueueState {
+  queue?: Promise<{ db: Kysely<QueueDatabase>, config: QueueManagerConfig }>
+  runStage?: GenerationHandler
+  hasPublished?: PublicationCheck
+}
+
+// Vite can reload this module while the process-wide QueueManager still owns a worker.
+const processState = globalThis as typeof globalThis & { piStudioGenerationQueue?: GenerationQueueState }
+const queueState = processState.piStudioGenerationQueue ??= {}
 
 class GenerationStageJob extends Job<StageJob> {
   static options: JobOptions = {
@@ -92,6 +98,7 @@ class GenerationStageJob extends Job<StageJob> {
   }
 
   async execute(): Promise<void> {
+    const { runStage } = queueState
     if (!runStage)
       throw new Error('Generation stage handler is unavailable')
 
@@ -110,7 +117,7 @@ class GenerationStageJob extends Job<StageJob> {
         await dispatchStage(tx, this.payload, task.stage, task.lease_until - now)
         return
       }
-      const published = task.status === 'running' && hasPublished?.(toTask(task))
+      const published = task.status === 'running' && queueState.hasPublished?.(toTask(task))
       const uncertain = task.status === 'running' && callsProvider(task.stage)
       await tx.updateTable('generation_tasks').set({
         status: published
@@ -151,12 +158,12 @@ class GenerationQueueAdapter extends KyselyAdapter<QueueDatabase> {
   }
 }
 
-function openQueue(): NonNullable<typeof queue> {
-  queue ??= initializeQueue().catch((error: unknown) => {
-    queue = undefined
+function openQueue(): NonNullable<GenerationQueueState['queue']> {
+  queueState.queue ??= initializeQueue().catch((error: unknown) => {
+    queueState.queue = undefined
     throw error
   })
-  return queue
+  return queueState.queue
 }
 
 async function enableWal(database: DatabaseSync): Promise<void> {
@@ -430,7 +437,7 @@ async function claimStage(job: StageJob): Promise<Lease | undefined> {
       return undefined
     }
     if (row.status === 'running' && callsProvider(row.stage)) {
-      const published = hasPublished?.(toTask(row))
+      const published = queueState.hasPublished?.(toTask(row))
       await tx.updateTable('generation_tasks').set({
         status: published ? 'succeeded' : 'unknown',
         error: published ? null : uncertainSubmission,
@@ -557,10 +564,10 @@ export async function startGenerationWorker(
   const { db, config } = await openQueue()
   if (options.signal?.aborted)
     return
-  if (runStage)
+  if (queueState.runStage)
     throw new Error('Generation worker is already running in this process')
-  runStage = handler
-  hasPublished = options.hasPublished
+  queueState.runStage = handler
+  queueState.hasPublished = options.hasPublished
   const worker = new Worker(config)
   const stop = (): void => {
     void worker.stop().catch((error: unknown) => console.error('Generation worker shutdown failed:', error))
@@ -571,10 +578,10 @@ export async function startGenerationWorker(
   }
   finally {
     options.signal?.removeEventListener('abort', stop)
-    runStage = undefined
-    hasPublished = undefined
     await QueueManager.destroy()
     await db.destroy()
-    queue = undefined
+    queueState.queue = undefined
+    queueState.runStage = undefined
+    queueState.hasPublished = undefined
   }
 }
