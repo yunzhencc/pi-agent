@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
+import { openPostgresStorage } from '@yunzhen/pi-durable-postgres'
 import EmbeddedPostgres from 'embedded-postgres'
 import pg from 'pg'
-import { openPostgresStorage } from 'pi-durable-postgres'
 import { expect, it, vi } from 'vitest'
 
 const worker = fileURLToPath(new URL('./fixtures/storage-process.ts', import.meta.url))

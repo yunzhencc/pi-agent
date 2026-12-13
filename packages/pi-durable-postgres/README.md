@@ -14,8 +14,8 @@ Pi Durable 的 PostgreSQL 存储适配器，支持智能体会话、任务和文
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { createModels } from '@earendil-works/pi-ai'
 import { createRegistry, Harness } from '@earendil-works/pi-durable'
+import { openPostgresStorage } from '@yunzhen/pi-durable-postgres'
 import { Pool } from 'pg'
-import { openPostgresStorage } from 'pi-durable-postgres'
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL })
 const storage = await openPostgresStorage({

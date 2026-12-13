@@ -2,8 +2,8 @@ import type { EntryId, EntryRecord, Seq, StorageWrite } from '@earendil-works/pi
 import process from 'node:process'
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import { openPostgresStorage } from '@yunzhen/pi-durable-postgres'
 import pg from 'pg'
-import { openPostgresStorage } from 'pi-durable-postgres'
 
 const pool = new pg.Pool({ connectionString: process.env.TEST_PROCESS_DATABASE_URL })
 const namespace = 'multi-process'

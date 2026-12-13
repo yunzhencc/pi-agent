@@ -2,7 +2,7 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "paths": {
-      "pi-durable-postgres": [
+      "@yunzhen/pi-durable-postgres": [
         "./src/index.ts"
       ]
     }
