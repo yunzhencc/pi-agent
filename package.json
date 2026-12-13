@@ -6,16 +6,24 @@
     "node": ">=24"
   },
   "scripts": {
+    "workspace:check": "node scripts/check-workspace.mjs",
+    "change": "changeset",
+    "version-packages": "changeset version",
+    "release": "pnpm run build && changeset publish",
     "build": "pnpm --filter @yunzhen/pi-ai build && pnpm --filter @yunzhen/pi-durable-postgres build && pnpm --filter agent-media-studio build",
     "lint": "eslint --cache .",
     "lint:fix": "eslint --cache --fix .",
     "typecheck": "pnpm --filter @yunzhen/pi-ai typecheck && pnpm --filter @yunzhen/pi-durable-postgres typecheck && pnpm --filter agent-media-studio typecheck",
     "knip": "pnpm --filter @yunzhen/pi-ai knip && pnpm --filter @yunzhen/pi-durable-postgres knip",
     "test": "pnpm --filter @yunzhen/pi-ai build && pnpm --filter @yunzhen/pi-durable-postgres build && vitest run",
-    "ci": "pnpm run lint && pnpm run typecheck && pnpm run knip && pnpm run test"
+    "ci": "pnpm run workspace:check && pnpm run lint && pnpm run typecheck && pnpm run knip && pnpm run test"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^10.0.0",
+    "@changesets/cli": "^3.2.0",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@commitlint/types": "21.3.0",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
     "eslint-plugin-slop": "^0.1.3",
@@ -24,6 +32,7 @@
     "publint": "^0.3.25",
     "tsdown": "^0.23.10",
     "tsrs": "7.1.0-rc.1",
+    "turbo": "^2.11.14",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   },
