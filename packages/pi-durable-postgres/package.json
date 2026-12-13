@@ -29,7 +29,7 @@
     "lint": "eslint --cache --config ../../eslint.config.mjs .",
     "lint:fix": "eslint --cache --config ../../eslint.config.mjs --fix .",
     "typecheck": "tsrs --noEmit",
-    "knip": "pnpm --workspace-root exec knip --workspace pi-durable-postgres",
+    "knip": "pnpm --workspace-root exec knip --workspace @yunzhen/pi-durable-postgres",
     "test": "pnpm run build && vitest run",
     "ci": "pnpm run lint && pnpm run typecheck && pnpm run knip && pnpm run test",
     "prepack": "pnpm run build"
