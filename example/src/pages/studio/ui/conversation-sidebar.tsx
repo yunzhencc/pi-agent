@@ -172,15 +172,14 @@ export function ConversationSidebar({ resizeHandle, threads, pageStatus, nextCur
       >
         新对话
       </Button>
-      <Text size="xs" className="mt-3! flex min-h-8 items-center px-2 text-xs/[18px]! font-medium text-[#fff9]!">最近对话</Text>
       <ScrollArea
-        className="conversation-history-scroll -mx-3 min-h-0 flex-1"
+        className="conversation-history-scroll -mx-3 mt-3 min-h-0 flex-1"
         type="scroll"
         scrollHideDelay={0}
         scrollbarSize={10}
         scrollbars="y"
         classNames={{
-          viewport: 'px-3',
+          viewport: 'conversation-history-viewport px-3',
           content: 'block!',
           scrollbar: 'conversation-history-scrollbar',
           thumb: 'conversation-history-thumb',
@@ -327,7 +326,7 @@ export function ConversationSidebar({ resizeHandle, threads, pageStatus, nextCur
     </>
   )
   const consoleEntry = (
-    <div className="mt-auto flex shrink-0 justify-end pt-2">
+    <div className="mt-auto flex shrink-0 justify-end pt-1">
       <Tooltip label="控制台">
         <ActionIcon component={Link} to="/console" aria-label="控制台" variant="subtle" color="gray" size={32}>
           <svg aria-hidden="true" width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -340,7 +339,7 @@ export function ConversationSidebar({ resizeHandle, threads, pageStatus, nextCur
   )
   return (
     <>
-      <aside id="conversation-sidebar" className="relative flex min-h-0 flex-col bg-[#121212] px-3 pb-3.5 [border-inline-end:1px_solid_#ffffff14] [@media(max-width:540px)]:hidden" aria-label="会话栏">
+      <aside id="conversation-sidebar" className="relative flex min-h-0 flex-col bg-[#121212] px-3 pb-1.5 [border-inline-end:1px_solid_#ffffff14] [@media(max-width:540px)]:hidden" aria-label="会话栏">
         <div
           {...resizeHandle}
           aria-label="调整侧栏宽度"

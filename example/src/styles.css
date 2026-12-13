@@ -113,6 +113,36 @@ textarea {
   transition: opacity 120ms ease-out;
 }
 .conversation-sidebar-resize:is(:hover, :focus-visible, [data-dragging="true"])::after { opacity: 1; }
+
+@property --conversation-history-bottom-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@supports (animation-timeline: scroll(self y)) {
+  .conversation-history-viewport {
+    --conversation-history-fade-size: 24px;
+    mask-image: linear-gradient(
+      to bottom,
+      black calc(100% - var(--conversation-history-bottom-fade)),
+      rgb(0 0 0 / 96%) calc(100% - var(--conversation-history-bottom-fade) * 0.875),
+      rgb(0 0 0 / 78%) calc(100% - var(--conversation-history-bottom-fade) * 0.7),
+      rgb(0 0 0 / 22%) calc(100% - var(--conversation-history-bottom-fade) * 0.3),
+      rgb(0 0 0 / 4%) calc(100% - var(--conversation-history-bottom-fade) * 0.125),
+      transparent
+    );
+    animation: conversation-history-fade linear both;
+    animation-timeline: scroll(self y);
+    animation-range: calc(100% - var(--conversation-history-fade-size)) 100%;
+  }
+}
+
+@keyframes conversation-history-fade {
+  from { --conversation-history-bottom-fade: var(--conversation-history-fade-size); }
+  to { --conversation-history-bottom-fade: 0px; }
+}
+
 .conversation-history-scroll .conversation-history-scrollbar {
   display: flex;
   padding: 2px 2.5px;
